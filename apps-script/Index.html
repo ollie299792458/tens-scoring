@@ -903,6 +903,12 @@
     border-color: var(--green-200);
   }
 
+  .sync-dirty {
+    background: var(--amber-bg);
+    color: var(--amber-text);
+    border-color: var(--amber-border);
+  }
+
   .sync-saving {
     background: var(--blue-bg);
     color: var(--blue-text);
@@ -1574,6 +1580,10 @@
   var DEFAULT_DIRECTION = 'down-up';
   var DEFAULT_SCORING = 'Quadratic';
   var DRAFT_KEY_PREFIX = 'tens_draft_v2_';
+  var NEW_GAME_STORAGE_KEY = 'tens_new_game_draft_v1';
+  var IMPORT_STORAGE_KEY = 'tens_import_draft_v1';
+  var SESSION_STORAGE_KEY = 'tens_session_v1';
+  var AUTOSAVE_DEBOUNCE_MS = 1500;
   var MOCK_STORAGE_KEY = 'tens_mock_backend_v2';
 
   var IS_APPS_SCRIPT = Boolean(
@@ -2761,12 +2771,19 @@
     resetMockDemo: function () {
       var seeded = createSeedDatabase();
       saveMockDb(seeded);
-      // Clear any saved drafts
+      // Clear any saved drafts and session state
       try {
         var keys = [];
         for (var i = 0; i < localStorage.length; i++) {
           var k = localStorage.key(i);
-          if (k && k.indexOf(DRAFT_KEY_PREFIX) === 0) keys.push(k);
+          if (k && (
+            k.indexOf(DRAFT_KEY_PREFIX) === 0 ||
+            k === NEW_GAME_STORAGE_KEY ||
+            k === IMPORT_STORAGE_KEY ||
+            k === SESSION_STORAGE_KEY
+          )) {
+            keys.push(k);
+          }
         }
         keys.forEach(function (k) { localStorage.removeItem(k); });
       } catch (e) {
@@ -2801,7 +2818,13 @@
     phase: 'bid', // bid | won
     draftBids: [],
     draftWons: [],
-    syncStatus: 'saved', // saved | saving | error
+    syncStatus: 'saved', // saved | dirty | saving | error
+    manualSaving: false,
+    autoSaveTimer: null,
+    pendingAutoSave: null,
+    roundSeq: {},
+    saveQueue: Promise.resolve(),
+    hasBooted: false,
     lastFailedPayload: null,
     roundPickerOpen: false,
     dealerPickerOpen: false,
@@ -2832,12 +2855,91 @@
     }, 2400);
   }
 
-  function saveDraftLocal(tabName, roundIndex, bids, wons) {
+  function arraysEqual(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    if (a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      var av = (a[i] === undefined) ? null : a[i];
+      var bv = (b[i] === undefined) ? null : b[i];
+      if (av !== bv) return false;
+    }
+    return true;
+  }
+
+  function roundSeqKey(tabName, roundIndex) {
+    return String(tabName) + ':' + String(roundIndex);
+  }
+
+  function bumpRoundSeq(tabName, roundIndex) {
+    var k = roundSeqKey(tabName, roundIndex);
+    var next = (state.roundSeq[k] || 0) + 1;
+    state.roundSeq[k] = next;
+    return next;
+  }
+
+  function loadAllRoundDraftsLocal(tabName) {
     try {
-      localStorage.setItem(
-        DRAFT_KEY_PREFIX + tabName,
-        JSON.stringify({ roundIndex: roundIndex, bids: bids, wons: wons, ts: Date.now() })
-      );
+      var raw = localStorage.getItem(DRAFT_KEY_PREFIX + tabName);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (parsed.rounds && typeof parsed.rounds === 'object') {
+        return {
+          rounds: parsed.rounds,
+          lastRoundIndex: typeof parsed.lastRoundIndex === 'number' ? parsed.lastRoundIndex : null
+        };
+      }
+      // Legacy single-round draft migration
+      if (typeof parsed.roundIndex === 'number' && Array.isArray(parsed.bids) && Array.isArray(parsed.wons)) {
+        var rounds = {};
+        rounds[String(parsed.roundIndex)] = {
+          bids: parsed.bids,
+          wons: parsed.wons,
+          ts: parsed.ts || Date.now()
+        };
+        return { rounds: rounds, lastRoundIndex: parsed.roundIndex };
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadRoundDraftLocal(tabName, roundIndex) {
+    var all = loadAllRoundDraftsLocal(tabName);
+    if (!all || !all.rounds) return null;
+    return all.rounds[String(roundIndex)] || null;
+  }
+
+  function saveRoundDraftLocal(tabName, roundIndex, bids, wons) {
+    try {
+      var all = loadAllRoundDraftsLocal(tabName) || { rounds: {}, lastRoundIndex: roundIndex };
+      all.rounds[String(roundIndex)] = {
+        bids: bids.slice(),
+        wons: wons.slice(),
+        ts: Date.now()
+      };
+      all.lastRoundIndex = roundIndex;
+      localStorage.setItem(DRAFT_KEY_PREFIX + tabName, JSON.stringify(all));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function clearRoundDraftLocal(tabName, roundIndex) {
+    try {
+      var all = loadAllRoundDraftsLocal(tabName);
+      if (!all || !all.rounds) return;
+      delete all.rounds[String(roundIndex)];
+      var remainingKeys = Object.keys(all.rounds);
+      if (remainingKeys.length === 0) {
+        localStorage.removeItem(DRAFT_KEY_PREFIX + tabName);
+      } else {
+        if (all.lastRoundIndex === roundIndex) {
+          all.lastRoundIndex = Number(remainingKeys[remainingKeys.length - 1]);
+        }
+        localStorage.setItem(DRAFT_KEY_PREFIX + tabName, JSON.stringify(all));
+      }
     } catch (e) {
       // ignore
     }
@@ -2851,34 +2953,254 @@
     }
   }
 
-  function loadDraftLocal(tabName) {
+  function saveNewGameDraftLocal() {
     try {
-      var raw = localStorage.getItem(DRAFT_KEY_PREFIX + tabName);
-      return raw ? JSON.parse(raw) : null;
+      var ng = state.newGame;
+      localStorage.setItem(NEW_GAME_STORAGE_KEY, JSON.stringify({
+        dateStr: ng.dateStr,
+        players: ng.players.slice(),
+        guestInput: ng.guestInput || '',
+        direction: ng.direction,
+        maxCards: ng.maxCards,
+        scoringSystem: ng.scoringSystem,
+        ts: Date.now()
+      }));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function loadNewGameDraftLocal() {
+    try {
+      var raw = localStorage.getItem(NEW_GAME_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
     } catch (e) {
       return null;
     }
   }
 
-  function selectRound(roundIndex, preferredPhase) {
+  function clearNewGameDraftLocal() {
+    try {
+      localStorage.removeItem(NEW_GAME_STORAGE_KEY);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function applyNewGameDraft(saved) {
+    if (!saved) return;
+    if (typeof saved.dateStr === 'string' && saved.dateStr) {
+      state.newGame.dateStr = saved.dateStr;
+    }
+    if (Array.isArray(saved.players)) {
+      state.newGame.players = saved.players.slice();
+    }
+    if (typeof saved.guestInput === 'string') {
+      state.newGame.guestInput = saved.guestInput;
+    }
+    if (saved.direction === 'up-down' || saved.direction === 'down-up') {
+      state.newGame.direction = saved.direction;
+    }
+    if (typeof saved.maxCards === 'number' && isFinite(saved.maxCards)) {
+      var maxAllowed = getMaxCardsForPlayers(state.newGame.players.length);
+      state.newGame.maxCards = Math.max(1, Math.min(maxAllowed, Math.round(saved.maxCards)));
+    }
+    if (saved.scoringSystem === 'Linear' || saved.scoringSystem === 'Quadratic') {
+      state.newGame.scoringSystem = saved.scoringSystem;
+    }
+    state.newGame.firstLeadIndex = 0;
+  }
+
+  function saveImportDraftLocal() {
+    try {
+      var imp = state.importFlow;
+      localStorage.setItem(IMPORT_STORAGE_KEY, JSON.stringify({
+        step: imp.step,
+        rawText: imp.rawText || '',
+        draft: imp.draft || null,
+        saveNotes: Boolean(imp.saveNotes),
+        ts: Date.now()
+      }));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function loadImportDraftLocal() {
+    try {
+      var raw = localStorage.getItem(IMPORT_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearImportDraftLocal() {
+    try {
+      localStorage.removeItem(IMPORT_STORAGE_KEY);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function applyImportDraft(saved) {
+    if (!saved) return;
+    if (typeof saved.rawText === 'string') {
+      state.importFlow.rawText = saved.rawText;
+    }
+    if (saved.draft && typeof saved.draft === 'object') {
+      state.importFlow.draft = saved.draft;
+    }
+    if (typeof saved.saveNotes === 'boolean') {
+      state.importFlow.saveNotes = saved.saveNotes;
+    }
+    if (saved.step === 'review' && state.importFlow.draft) {
+      state.importFlow.step = 'review';
+    } else {
+      state.importFlow.step = 'prompt';
+    }
+    state.importFlow.parseError = null;
+    state.importFlow.editingRoundIndex = null;
+  }
+
+  function saveSessionLocal() {
+    try {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+        view: state.view,
+        tabName: state.currentGame ? (state.currentGame.gameId || state.currentGame.tabName) : null,
+        gameSubView: state.gameSubView,
+        roundIndex: state.currentRoundIndex,
+        phase: state.phase,
+        ts: Date.now()
+      }));
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function loadSessionLocal() {
+    try {
+      var raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearSessionLocal() {
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  function selectRound(roundIndex, preferredPhase, skipFlush) {
     var game = state.currentGame;
     if (!game) return;
     var ri = Math.max(0, Math.min(game.rounds.length - 1, roundIndex));
+
+    // Flush any pending auto-save before switching away from another round
+    if (!skipFlush && state.pendingAutoSave && (
+      state.pendingAutoSave.tabName !== game.tabName ||
+      state.pendingAutoSave.roundIndex !== ri
+    )) {
+      flushAutoSave(true);
+    }
+
     state.currentRoundIndex = ri;
     var r = game.rounds[ri];
     state.draftBids = r.bids.slice();
     state.draftWons = r.wons.slice();
+
+    // Restore any unsaved local draft for this round if it differs from server state
+    var roundDraft = loadRoundDraftLocal(game.tabName, ri);
+    if (roundDraft && Array.isArray(roundDraft.bids) && Array.isArray(roundDraft.wons) &&
+        (!arraysEqual(roundDraft.bids, r.bids) || !arraysEqual(roundDraft.wons, r.wons))) {
+      state.draftBids = roundDraft.bids.slice();
+      state.draftWons = roundDraft.wons.slice();
+      var seq = bumpRoundSeq(game.tabName, ri);
+      state.pendingAutoSave = {
+        tabName: game.tabName,
+        roundIndex: ri,
+        bids: state.draftBids.slice(),
+        wons: state.draftWons.slice(),
+        seq: seq
+      };
+      state.lastFailedPayload = state.pendingAutoSave;
+      state.syncStatus = 'dirty';
+      if (state.autoSaveTimer) clearTimeout(state.autoSaveTimer);
+      state.autoSaveTimer = setTimeout(function () { flushAutoSave(true); }, AUTOSAVE_DEBOUNCE_MS);
+    } else {
+      if (roundDraft) clearRoundDraftLocal(game.tabName, ri);
+      state.syncStatus = 'saved';
+      state.lastFailedPayload = null;
+    }
+
     if (preferredPhase) {
       state.phase = preferredPhase;
-    } else if (r.allBidsPresent && !r.allWonsPresent) {
+    } else if (state.draftBids.every(function (v) { return v !== null && v !== undefined; }) &&
+               !state.draftWons.every(function (v) { return v !== null && v !== undefined; })) {
       state.phase = 'won';
     } else {
       state.phase = 'bid';
     }
     state.roundPickerOpen = false;
+    if (state.view === 'game') {
+      saveSessionLocal();
+    }
+  }
+
+  function restoreSessionOnBoot() {
+    var session = loadSessionLocal();
+    if (!session || !session.view) return false;
+    if (session.view === 'game' && session.tabName && state.appData && Array.isArray(state.appData.games)) {
+      var exists = state.appData.games.some(function (g) {
+        return (g.gameId || g.tabName) === session.tabName;
+      });
+      if (exists) {
+        openGame(
+          session.tabName,
+          session.gameSubView || undefined,
+          typeof session.roundIndex === 'number' ? session.roundIndex : undefined,
+          session.phase || undefined
+        );
+        return true;
+      }
+    } else if (session.view === 'newGame') {
+      var ngDraft = loadNewGameDraftLocal();
+      if (ngDraft && ((Array.isArray(ngDraft.players) && ngDraft.players.length > 0) || ngDraft.guestInput)) {
+        applyNewGameDraft(ngDraft);
+        state.newGame.creating = false;
+        state.view = 'newGame';
+        render();
+        return true;
+      }
+    } else if (session.view === 'import') {
+      var impDraft = loadImportDraftLocal();
+      if (impDraft && (impDraft.rawText || impDraft.draft)) {
+        applyImportDraft(impDraft);
+        state.view = 'import';
+        render();
+        return true;
+      }
+    } else if (session.view === 'leaderboard') {
+      state.view = 'leaderboard';
+      render();
+      return true;
+    }
+    return false;
   }
 
   function refreshAppData() {
+    var isFirstBoot = !state.hasBooted;
+    state.hasBooted = true;
     state.loading = !state.appData;
     state.error = null;
     render();
@@ -2886,6 +3208,9 @@
       .then(function (data) {
         state.appData = data;
         state.loading = false;
+        if (isFirstBoot && restoreSessionOnBoot()) {
+          return;
+        }
         render();
       })
       .catch(function (err) {
@@ -2895,7 +3220,7 @@
       });
   }
 
-  function openGame(tabName, subView) {
+  function openGame(tabName, subView, preferredRoundIndex, preferredPhase) {
     state.loading = true;
     state.error = null;
     render();
@@ -2908,21 +3233,21 @@
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
         state.noteInput = '';
-        selectRound(game.inProgress ? game.nextRoundIndex : 0);
 
-        // Restore any unsaved draft for this tab if present
-        var draft = loadDraftLocal(tabName);
-        if (draft && draft.roundIndex === state.currentRoundIndex) {
-          state.draftBids = draft.bids;
-          state.draftWons = draft.wons;
-          state.syncStatus = 'error';
-          state.lastFailedPayload = {
-            tabName: tabName,
-            roundIndex: draft.roundIndex,
-            bids: draft.bids.slice(),
-            wons: draft.wons.slice()
-          };
+        var drafts = loadAllRoundDraftsLocal(game.tabName);
+        var defaultRi = game.inProgress ? game.nextRoundIndex : 0;
+        var targetRi = defaultRi;
+        if (typeof preferredRoundIndex === 'number' && isFinite(preferredRoundIndex)) {
+          targetRi = preferredRoundIndex;
+        } else if (drafts && drafts.rounds) {
+          if (drafts.rounds[String(game.nextRoundIndex)]) {
+            targetRi = game.nextRoundIndex;
+          } else if (drafts.lastRoundIndex !== null && drafts.rounds[String(drafts.lastRoundIndex)]) {
+            targetRi = drafts.lastRoundIndex;
+          }
         }
+        selectRound(targetRi, preferredPhase, true);
+        saveSessionLocal();
         window.scrollTo(0, 0);
         render();
       })
@@ -2933,13 +3258,15 @@
   }
 
   function startNewGameScreen() {
-    var known = (state.appData && state.appData.knownPlayers) ? state.appData.knownPlayers : [];
-    if (!state.newGame.players.length && known.length) {
-      state.newGame.players = [];
+    var saved = loadNewGameDraftLocal();
+    if (saved) {
+      applyNewGameDraft(saved);
+    } else {
+      state.newGame.dateStr = getTodayIso();
     }
-    state.newGame.dateStr = getTodayIso();
     state.newGame.creating = false;
     state.view = 'newGame';
+    saveSessionLocal();
     window.scrollTo(0, 0);
     render();
   }
@@ -2966,12 +3293,14 @@
     })
       .then(function (res) {
         ng.creating = false;
+        clearNewGameDraftLocal();
         state.currentGame = res.game;
         state.view = 'game';
         state.gameSubView = 'round';
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
-        selectRound(0, 'bid');
+        selectRound(0, 'bid', true);
+        saveSessionLocal();
         showToast('Created game ' + (res.gameId || res.tabName) + ' (' + spec.format + ')');
         Api.call('getAppData').then(function (d) { state.appData = d; }).catch(function () {});
         window.scrollTo(0, 0);
@@ -2984,28 +3313,145 @@
       });
   }
 
-  function persistRound(payload, onSuccess) {
-    state.syncStatus = 'saving';
-    state.lastFailedPayload = payload;
-    saveDraftLocal(payload.tabName, payload.roundIndex, payload.bids, payload.wons);
-    render();
+  function scheduleAutoSave() {
+    var game = state.currentGame;
+    if (!game) return;
+    var tabName = game.tabName;
+    var ri = state.currentRoundIndex;
+    var bidsCopy = state.draftBids.slice();
+    var wonsCopy = state.draftWons.slice();
+    var seq = bumpRoundSeq(tabName, ri);
 
-    return Api.call('saveRound', payload)
-      .then(function (res) {
-        clearDraftLocal(payload.tabName);
-        state.currentGame = res.game;
-        state.syncStatus = 'saved';
-        state.lastFailedPayload = null;
-        // Keep appData fresh silently
-        Api.call('getAppData').then(function (d) { state.appData = d; }).catch(function () {});
-        if (onSuccess) onSuccess(res.game);
+    saveRoundDraftLocal(tabName, ri, bidsCopy, wonsCopy);
+    state.pendingAutoSave = {
+      tabName: tabName,
+      roundIndex: ri,
+      bids: bidsCopy,
+      wons: wonsCopy,
+      seq: seq
+    };
+    state.lastFailedPayload = state.pendingAutoSave;
+    state.syncStatus = 'dirty';
+
+    if (state.autoSaveTimer) clearTimeout(state.autoSaveTimer);
+    state.autoSaveTimer = setTimeout(function () {
+      flushAutoSave(true);
+    }, AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  function flushAutoSave(isBackground) {
+    if (state.autoSaveTimer) {
+      clearTimeout(state.autoSaveTimer);
+      state.autoSaveTimer = null;
+    }
+    var job = state.pendingAutoSave;
+    state.pendingAutoSave = null;
+    if (!job) return Promise.resolve();
+    return enqueueRoundSave(job, { background: isBackground !== false });
+  }
+
+  function enqueueRoundSave(payload, opts) {
+    var isBackground = Boolean(opts && opts.background);
+    var onSuccess = opts && opts.onSuccess;
+    var key = roundSeqKey(payload.tabName, payload.roundIndex);
+
+    var run = function () {
+      // Skip stale background saves superseded by a newer edit for the same round
+      if (isBackground && state.roundSeq[key] && payload.seq !== undefined && payload.seq < state.roundSeq[key]) {
+        return Promise.resolve();
+      }
+      if (!isBackground) state.manualSaving = true;
+      var viewingThisRound = state.currentGame &&
+        state.currentGame.tabName === payload.tabName &&
+        state.currentRoundIndex === payload.roundIndex;
+      if (viewingThisRound) {
+        state.syncStatus = 'saving';
         render();
+      }
+
+      return Api.call('saveRound', {
+        tabName: payload.tabName,
+        roundIndex: payload.roundIndex,
+        bids: payload.bids,
+        wons: payload.wons
       })
-      .catch(function (err) {
-        state.syncStatus = 'error';
-        showToast('Save failed — tap retry');
-        render();
-      });
+        .then(function (res) {
+          var isLatest = (payload.seq === undefined) || (state.roundSeq[key] === payload.seq);
+          if (isLatest) {
+            clearRoundDraftLocal(payload.tabName, payload.roundIndex);
+          }
+          if (state.currentGame && state.currentGame.tabName === payload.tabName) {
+            state.currentGame = res.game;
+          }
+          if (state.currentGame &&
+              state.currentGame.tabName === payload.tabName &&
+              state.currentRoundIndex === payload.roundIndex &&
+              isLatest) {
+            state.syncStatus = 'saved';
+            state.lastFailedPayload = null;
+          }
+          Api.call('getAppData').then(function (d) { state.appData = d; }).catch(function () {});
+          if (!isBackground) state.manualSaving = false;
+          if (onSuccess) onSuccess(res.game);
+          render();
+        })
+        .catch(function (err) {
+          if (!isBackground) state.manualSaving = false;
+          if (state.currentGame &&
+              state.currentGame.tabName === payload.tabName &&
+              state.currentRoundIndex === payload.roundIndex) {
+            state.lastFailedPayload = payload;
+            state.syncStatus = 'error';
+          }
+          if (!isBackground) {
+            showToast('Save failed — tap retry');
+          }
+          render();
+        });
+    };
+
+    state.saveQueue = state.saveQueue.then(run, run);
+    return state.saveQueue;
+  }
+
+  function persistRound(payload, onSuccess) {
+    // Cancel pending auto-save for the same round, or flush if for a different round
+    if (state.autoSaveTimer) {
+      clearTimeout(state.autoSaveTimer);
+      state.autoSaveTimer = null;
+    }
+    if (state.pendingAutoSave) {
+      var prev = state.pendingAutoSave;
+      state.pendingAutoSave = null;
+      if (prev.tabName !== payload.tabName || prev.roundIndex !== payload.roundIndex) {
+        enqueueRoundSave(prev, { background: true });
+      }
+    }
+
+    // Skip redundant RPC if server round already matches and nothing is pending/errored
+    var currentRound = state.currentGame &&
+      state.currentGame.tabName === payload.tabName &&
+      state.currentGame.rounds[payload.roundIndex];
+    if (currentRound &&
+        state.syncStatus === 'saved' &&
+        arraysEqual(currentRound.bids, payload.bids) &&
+        arraysEqual(currentRound.wons, payload.wons)) {
+      if (onSuccess) onSuccess(state.currentGame);
+      render();
+      return Promise.resolve();
+    }
+
+    var seq = bumpRoundSeq(payload.tabName, payload.roundIndex);
+    var job = {
+      tabName: payload.tabName,
+      roundIndex: payload.roundIndex,
+      bids: payload.bids.slice(),
+      wons: payload.wons.slice(),
+      seq: seq
+    };
+    state.lastFailedPayload = job;
+    saveRoundDraftLocal(job.tabName, job.roundIndex, job.bids, job.wons);
+    return enqueueRoundSave(job, { background: false, onSuccess: onSuccess });
   }
 
   // -------------------------------------------------------------------------
@@ -3393,6 +3839,9 @@
     if (state.syncStatus === 'saving') {
       return '<span class="sync-pill sync-saving">Saving…</span>';
     }
+    if (state.syncStatus === 'dirty') {
+      return '<button class="sync-pill sync-dirty" data-action="flush-autosave">Pending…</button>';
+    }
     if (state.syncStatus === 'error') {
       return '<button class="sync-pill sync-error" data-action="retry-sync">Unsaved · Retry</button>';
     }
@@ -3591,10 +4040,10 @@
       });
     }
 
-    // Footer CTA
+    // Footer CTA (gated on manualSaving so background auto-save never blocks taps)
     var footer = '';
     if (state.phase === 'bid') {
-      var canSaveBids = missingBids === 0 && !hookViolated && state.syncStatus !== 'saving';
+      var canSaveBids = missingBids === 0 && !hookViolated && !state.manualSaving;
       footer =
         '<div class="sticky-footer">' +
           '<button class="btn btn-primary" data-action="save-bids"' + (canSaveBids ? '' : ' disabled') + '>' +
@@ -3604,11 +4053,11 @@
     } else {
       var isLastRound = ri === game.totalRounds - 1;
       var exactTricks = missingBids === 0 && missingWons === 0 && remainingTricks === 0;
-      var canForceSave = missingWons === 0 && remainingTricks !== 0 && state.syncStatus !== 'saving';
+      var canForceSave = missingWons === 0 && remainingTricks !== 0 && !state.manualSaving;
       var ctaLabel = isLastRound ? 'Finish Game 🏆' : 'Save Round & Next →';
       footer =
         '<div class="sticky-footer">' +
-          '<button class="btn btn-primary" data-action="save-round"' + (exactTricks && state.syncStatus !== 'saving' ? '' : ' disabled') + '>' +
+          '<button class="btn btn-primary" data-action="save-round"' + (exactTricks && !state.manualSaving ? '' : ' disabled') + '>' +
             ctaLabel +
           '</button>' +
           (canForceSave
@@ -4321,25 +4770,36 @@
     var action = target.getAttribute('data-action');
 
     if (action === 'go-home') {
+      flushAutoSave(true);
       state.view = 'home';
       state.roundPickerOpen = false;
       state.dealerPickerOpen = false;
+      saveSessionLocal();
       refreshAppData();
     } else if (action === 'go-leaderboard') {
+      flushAutoSave(true);
       state.view = 'leaderboard';
+      saveSessionLocal();
       render();
     } else if (action === 'go-new-game') {
       startNewGameScreen();
     } else if (action === 'go-import') {
+      var savedImp = loadImportDraftLocal();
+      if (savedImp) {
+        applyImportDraft(savedImp);
+      } else {
+        state.importFlow.step = 'prompt';
+        state.importFlow.parseError = null;
+        state.importFlow.editingRoundIndex = null;
+      }
       state.view = 'import';
-      state.importFlow.step = 'prompt';
-      state.importFlow.parseError = null;
-      state.importFlow.editingRoundIndex = null;
+      saveSessionLocal();
       window.scrollTo(0, 0);
       render();
     } else if (action === 'import-back-to-prompt') {
       state.importFlow.step = 'prompt';
       state.importFlow.editingRoundIndex = null;
+      saveImportDraftLocal();
       window.scrollTo(0, 0);
       render();
     } else if (action === 'toggle-prompt-preview') {
@@ -4364,6 +4824,7 @@
         state.importFlow.saveNotes = true;
         state.importFlow.editingRoundIndex = null;
         state.importFlow.step = 'review';
+        saveImportDraftLocal();
         window.scrollTo(0, 0);
         render();
       } catch (err) {
@@ -4375,11 +4836,13 @@
         var newImpLead = Number(target.getAttribute('data-idx'));
         state.importFlow.draft.firstLeadIndex = newImpLead;
         state.importFlow.draft.firstDealerIndex = getDealerIndexFromLead(state.importFlow.draft.players.length, newImpLead);
+        saveImportDraftLocal();
         render();
       }
     } else if (action === 'import-set-scoring') {
       if (state.importFlow.draft) {
         state.importFlow.draft.scoringSystem = target.getAttribute('data-val') === 'Linear' ? 'Linear' : 'Quadratic';
+        saveImportDraftLocal();
         render();
       }
     } else if (action === 'import-edit-round') {
@@ -4406,13 +4869,15 @@
           state.importFlow.rawText = '';
           state.importFlow.step = 'prompt';
           state.importFlow.editingRoundIndex = null;
+          clearImportDraftLocal();
           if (res.appData) state.appData = res.appData;
           state.currentGame = res.game;
           state.view = 'game';
           state.gameSubView = 'scorecard';
           state.syncStatus = 'saved';
           state.lastFailedPayload = null;
-          selectRound(res.game.inProgress ? res.game.nextRoundIndex : 0);
+          selectRound(res.game.inProgress ? res.game.nextRoundIndex : 0, undefined, true);
+          saveSessionLocal();
           showToast('Imported game ' + (res.gameId || res.tabName));
           window.scrollTo(0, 0);
           render();
@@ -4425,6 +4890,32 @@
     } else if (action === 'retry-load') {
       refreshAppData();
     } else if (action === 'reset-demo') {
+      if (state.autoSaveTimer) {
+        clearTimeout(state.autoSaveTimer);
+        state.autoSaveTimer = null;
+      }
+      state.pendingAutoSave = null;
+      state.roundSeq = {};
+      state.newGame = {
+        dateStr: getTodayIso(),
+        players: [],
+        guestInput: '',
+        firstLeadIndex: 0,
+        direction: DEFAULT_DIRECTION,
+        maxCards: DEFAULT_MAX_CARDS,
+        scoringSystem: DEFAULT_SCORING,
+        creating: false
+      };
+      state.importFlow = {
+        step: 'prompt',
+        promptExpanded: false,
+        rawText: '',
+        parseError: null,
+        draft: null,
+        saveNotes: true,
+        editingRoundIndex: null,
+        saving: false
+      };
       Api.resetMockDemo();
       state.view = 'home';
       state.currentGame = null;
@@ -4456,6 +4947,7 @@
       } else {
         showToast('Maximum ' + MAX_PLAYERS + ' players');
       }
+      saveNewGameDraftLocal();
       render();
     } else if (action === 'add-guest') {
       var inp = document.getElementById('guest-player-input');
@@ -4483,20 +4975,24 @@
         state.newGame.maxCards = maxAfterAdd;
       }
       state.newGame.guestInput = '';
+      saveNewGameDraftLocal();
       if (hitCap) showToast('Maximum ' + MAX_PLAYERS + ' players reached');
       else if (added === 0 && skipped > 0) showToast('Already selected');
       else if (added > 1) showToast('Added ' + added + ' players');
       render();
     } else if (action === 'set-format-dir') {
       state.newGame.direction = target.getAttribute('data-dir') === 'up-down' ? 'up-down' : 'down-up';
+      saveNewGameDraftLocal();
       render();
     } else if (action === 'step-max-cards') {
       var delta = Number(target.getAttribute('data-delta') || 0);
       var maxCap = getMaxCardsForPlayers(state.newGame.players.length);
       state.newGame.maxCards = Math.max(1, Math.min(maxCap, (state.newGame.maxCards || maxCap) + delta));
+      saveNewGameDraftLocal();
       render();
     } else if (action === 'set-scoring-system') {
       state.newGame.scoringSystem = target.getAttribute('data-val') === 'Linear' ? 'Linear' : 'Quadratic';
+      saveNewGameDraftLocal();
       render();
     } else if (action === 'set-first-lead' || action === 'set-first-dealer') {
       state.newGame.firstLeadIndex = Number(target.getAttribute('data-idx'));
@@ -4511,37 +5007,42 @@
       arr[mIdx] = arr[targetIdx];
       arr[targetIdx] = tmp;
       state.newGame.firstLeadIndex = 0;
+      saveNewGameDraftLocal();
       render();
     } else if (action === 'submit-new-game') {
       submitNewGame();
     } else if (action === 'show-scorecard') {
+      flushAutoSave(true);
       state.gameSubView = 'scorecard';
+      saveSessionLocal();
       window.scrollTo(0, 0);
       render();
     } else if (action === 'show-round') {
       state.gameSubView = 'round';
+      saveSessionLocal();
       window.scrollTo(0, 0);
       render();
     } else if (action === 'set-phase') {
       state.phase = target.getAttribute('data-phase');
+      saveSessionLocal();
       render();
     } else if (action === 'set-bid') {
       var bp = Number(target.getAttribute('data-p'));
       var bv = Number(target.getAttribute('data-v'));
       state.draftBids[bp] = bv;
-      saveDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons);
+      scheduleAutoSave();
       render();
     } else if (action === 'set-won') {
       var wp = Number(target.getAttribute('data-p'));
       var wv = Number(target.getAttribute('data-v'));
       state.draftWons[wp] = wv;
-      saveDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons);
+      scheduleAutoSave();
       render();
     } else if (action === 'autofill-won') {
       var ap = Number(target.getAttribute('data-p'));
       var av = Number(target.getAttribute('data-v'));
       state.draftWons[ap] = av;
-      saveDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons);
+      scheduleAutoSave();
       render();
     } else if (action === 'save-bids') {
       persistRound({
@@ -4551,6 +5052,7 @@
         wons: state.draftWons.slice()
       }, function () {
         state.phase = 'won';
+        saveSessionLocal();
         window.scrollTo(0, 0);
       });
     } else if (action === 'save-round' || action === 'save-round-force') {
@@ -4565,14 +5067,17 @@
       }, function (updated) {
         if (isLast && updated.completedRounds === updated.totalRounds) {
           state.view = 'complete';
+          saveSessionLocal();
         } else if (!isLast) {
-          selectRound(ri + 1, 'bid');
+          selectRound(ri + 1, 'bid', true);
           showToast('Round ' + (ri + 1) + ' saved');
         } else {
           showToast('Round saved');
         }
         window.scrollTo(0, 0);
       });
+    } else if (action === 'flush-autosave') {
+      flushAutoSave(false);
     } else if (action === 'retry-sync') {
       if (state.lastFailedPayload) {
         persistRound(state.lastFailedPayload, function () {
@@ -4640,6 +5145,11 @@
       Api.call('deleteGame', { tabName: toDelete.tabName })
         .then(function (res) {
           clearDraftLocal(toDelete.tabName);
+          if (state.autoSaveTimer && state.pendingAutoSave && state.pendingAutoSave.tabName === toDelete.tabName) {
+            clearTimeout(state.autoSaveTimer);
+            state.autoSaveTimer = null;
+            state.pendingAutoSave = null;
+          }
           state.deleteTarget = null;
           state.deleting = false;
           if (res && res.appData) {
@@ -4648,6 +5158,7 @@
           if (state.currentGame && state.currentGame.tabName === toDelete.tabName) {
             state.currentGame = null;
             state.view = 'home';
+            saveSessionLocal();
             window.scrollTo(0, 0);
           }
           showToast('Deleted game ' + toDelete.tabName);
@@ -4707,34 +5218,48 @@
   document.addEventListener('input', function (e) {
     if (e.target.id === 'new-game-date') {
       state.newGame.dateStr = e.target.value;
+      saveNewGameDraftLocal();
     } else if (e.target.id === 'guest-player-input') {
       state.newGame.guestInput = e.target.value;
+      saveNewGameDraftLocal();
     } else if (e.target.id === 'note-input') {
       state.noteInput = e.target.value;
     } else if (e.target.id === 'import-json-input') {
       state.importFlow.rawText = e.target.value;
       state.importFlow.parseError = null;
+      saveImportDraftLocal();
       var parseBtn = document.querySelector('[data-action="parse-import-json"]');
       if (parseBtn) parseBtn.disabled = !String(e.target.value || '').trim();
     } else if (e.target.id === 'import-date-input' && state.importFlow.draft) {
       state.importFlow.draft.dateStr = e.target.value;
+      saveImportDraftLocal();
     } else if (e.target.hasAttribute('data-import-player') && state.importFlow.draft) {
       var pIdx = Number(e.target.getAttribute('data-import-player'));
       state.importFlow.draft.players[pIdx] = e.target.value;
+      saveImportDraftLocal();
     } else if (e.target.hasAttribute('data-import-bid') && state.importFlow.draft && state.importFlow.editingRoundIndex !== null) {
       var bIdx = Number(e.target.getAttribute('data-import-bid'));
       state.importFlow.draft.rounds[state.importFlow.editingRoundIndex].bids[bIdx] = toNullableInt(e.target.value);
+      saveImportDraftLocal();
     } else if (e.target.hasAttribute('data-import-won') && state.importFlow.draft && state.importFlow.editingRoundIndex !== null) {
       var wIdx = Number(e.target.getAttribute('data-import-won'));
       state.importFlow.draft.rounds[state.importFlow.editingRoundIndex].wons[wIdx] = toNullableInt(e.target.value);
+      saveImportDraftLocal();
     }
   });
 
   document.addEventListener('change', function (e) {
     if (e.target.id === 'import-save-notes') {
       state.importFlow.saveNotes = Boolean(e.target.checked);
+      saveImportDraftLocal();
     } else if (e.target.hasAttribute('data-import-player') || e.target.hasAttribute('data-import-bid') || e.target.hasAttribute('data-import-won')) {
       render();
+    }
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      flushAutoSave(true);
     }
   });
 

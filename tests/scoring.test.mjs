@@ -803,3 +803,152 @@ test('Index.html buildGeminiPrompt and parseImportedGameJson handle 7P 1-7-1 and
   assert.equal(legacyDraft.firstLeadIndex, 1);
   assert.equal(legacyDraft.firstDealerIndex, 0);
 });
+
+test('Index.html multi-round drafts, New Game/Import persistence, and race-safe debounced auto-save', async () => {
+  const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch);
+
+  const storage = new Map();
+  let timerSeq = 1;
+  const timers = new Map();
+  const saveCalls = [];
+  let pendingResolvers = [];
+
+  const instrumented = scriptMatch[1].replace(
+    '// Boot\n  refreshAppData();',
+    'globalThis.__testApi = { state, Api, saveRoundDraftLocal, loadRoundDraftLocal, clearRoundDraftLocal, loadAllRoundDraftsLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, clearNewGameDraftLocal, applyNewGameDraft, saveImportDraftLocal, loadImportDraftLocal, clearImportDraftLocal, applyImportDraft, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave, selectRound, createSeedDatabase };'
+  );
+  const sandbox = {
+    window: { scrollTo: () => {} },
+    localStorage: {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+      get length() { return storage.size; },
+      key: (i) => Array.from(storage.keys())[i] ?? null
+    },
+    document: {
+      visibilityState: 'visible',
+      getElementById: () => ({ innerHTML: '', className: '' }),
+      addEventListener: () => {},
+      querySelector: () => null
+    },
+    setTimeout: (fn, ms) => {
+      const id = timerSeq++;
+      timers.set(id, { fn, ms });
+      return id;
+    },
+    clearTimeout: (id) => {
+      timers.delete(id);
+    },
+    console
+  };
+  sandbox.window.localStorage = sandbox.localStorage;
+  sandbox.window.document = sandbox.document;
+  vm.runInNewContext(instrumented, sandbox);
+
+  const api = sandbox.__testApi;
+
+  // 1. Multi-round draft save/load/clear (including earlier round)
+  api.saveRoundDraftLocal('GAME1', 4, [1, 2, 3], [1, null, null]);
+  api.saveRoundDraftLocal('GAME1', 1, [0, 1, 2], [0, 1, 1]);
+  const all = api.loadAllRoundDraftsLocal('GAME1');
+  assert.equal(all.lastRoundIndex, 1);
+  assert.deepEqual(Array.from(api.loadRoundDraftLocal('GAME1', 4).bids), [1, 2, 3]);
+  assert.deepEqual(Array.from(api.loadRoundDraftLocal('GAME1', 1).bids), [0, 1, 2]);
+  api.clearRoundDraftLocal('GAME1', 1);
+  assert.equal(api.loadRoundDraftLocal('GAME1', 1), null);
+  assert.deepEqual(Array.from(api.loadRoundDraftLocal('GAME1', 4).bids), [1, 2, 3]);
+  api.clearRoundDraftLocal('GAME1', 4);
+  assert.equal(api.loadAllRoundDraftsLocal('GAME1'), null);
+
+  // 2. New Game Setup draft save/restore/clear
+  api.state.newGame.dateStr = '2026-12-30';
+  api.state.newGame.players = ['Oliver', '思斯', 'Jeremy', 'Hilary'];
+  api.state.newGame.direction = 'up-down';
+  api.state.newGame.maxCards = 8;
+  api.state.newGame.scoringSystem = 'Linear';
+  api.saveNewGameDraftLocal();
+  const ngSaved = api.loadNewGameDraftLocal();
+  assert.equal(ngSaved.dateStr, '2026-12-30');
+  assert.deepEqual(Array.from(ngSaved.players), ['Oliver', '思斯', 'Jeremy', 'Hilary']);
+  assert.equal(ngSaved.direction, 'up-down');
+  assert.equal(ngSaved.maxCards, 8);
+  assert.equal(ngSaved.scoringSystem, 'Linear');
+  api.clearNewGameDraftLocal();
+  assert.equal(api.loadNewGameDraftLocal(), null);
+
+  // 3. Import Paper Sheet draft save/restore/clear
+  api.state.importFlow.step = 'review';
+  api.state.importFlow.rawText = '{"players":["A","B"]}';
+  api.state.importFlow.draft = { dateStr: '2026-12-30', players: ['A', 'B'] };
+  api.state.importFlow.saveNotes = false;
+  api.saveImportDraftLocal();
+  const impSaved = api.loadImportDraftLocal();
+  assert.equal(impSaved.step, 'review');
+  assert.equal(impSaved.saveNotes, false);
+  assert.deepEqual(Array.from(impSaved.draft.players), ['A', 'B']);
+  api.clearImportDraftLocal();
+  assert.equal(api.loadImportDraftLocal(), null);
+
+  // 4. Race-safe debounced auto-save: newer edit during in-flight save keeps local draft
+  const seededGame = api.createSeedDatabase().games[0];
+  const gameCopy = JSON.parse(JSON.stringify(seededGame));
+  api.state.currentGame = gameCopy;
+  api.state.view = 'game';
+  api.state.currentRoundIndex = 0;
+  api.state.draftBids = [1, 0, 0, 0, 0, 0, 0];
+  api.state.draftWons = [null, null, null, null, null, null, null];
+
+  api.Api.call = (method, arg) => {
+    if (method === 'saveRound') {
+      saveCalls.push(JSON.parse(JSON.stringify(arg)));
+      return new Promise((resolve) => { pendingResolvers.push(resolve); });
+    }
+    return Promise.resolve({ games: [], leaderboard: [], activeGames: [], knownPlayers: [] });
+  };
+
+  api.scheduleAutoSave();
+  assert.equal(api.state.syncStatus, 'dirty');
+  assert.equal(timers.size, 1);
+
+  // Fire debounce timer -> starts RPC #1
+  const firstTimer = Array.from(timers.values())[0];
+  assert.equal(firstTimer.ms, 1500);
+  const savePromise1 = api.flushAutoSave(true);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(saveCalls.length, 1);
+  assert.deepEqual(saveCalls[0].bids, [1, 0, 0, 0, 0, 0, 0]);
+  assert.equal(api.state.syncStatus, 'saving');
+
+  // User taps a newer bid while RPC #1 is still in flight
+  api.state.draftBids[1] = 2;
+  api.scheduleAutoSave();
+  assert.equal(api.state.syncStatus, 'dirty');
+
+  // Resolve RPC #1 -> MUST NOT clear newer draft or revert syncStatus to 'saved'
+  const resGame1 = JSON.parse(JSON.stringify(gameCopy));
+  resGame1.rounds[0].bids = [1, 0, 0, 0, 0, 0, 0];
+  pendingResolvers.shift()({ ok: true, game: resGame1 });
+  await savePromise1;
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(api.state.syncStatus, 'dirty');
+  assert.deepEqual(Array.from(api.state.draftBids), [1, 2, 0, 0, 0, 0, 0]);
+  assert.deepEqual(Array.from(api.loadRoundDraftLocal(gameCopy.tabName, 0).bids), [1, 2, 0, 0, 0, 0, 0]);
+
+  // Flush RPC #2 -> resolves cleanly and clears local draft
+  const savePromise2 = api.flushAutoSave(true);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(saveCalls.length, 2);
+  assert.deepEqual(saveCalls[1].bids, [1, 2, 0, 0, 0, 0, 0]);
+  const resGame2 = JSON.parse(JSON.stringify(gameCopy));
+  resGame2.rounds[0].bids = [1, 2, 0, 0, 0, 0, 0];
+  pendingResolvers.shift()({ ok: true, game: resGame2 });
+  await savePromise2;
+  await new Promise((r) => setImmediate(r));
+
+  assert.equal(api.state.syncStatus, 'saved');
+  assert.equal(api.loadRoundDraftLocal(gameCopy.tabName, 0), null);
+});

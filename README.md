@@ -31,7 +31,7 @@ No external hosting, servers, or Google Cloud OAuth setup required — it runs i
   - Bid-target highlight dot + 1-tap auto-fill for the last player's tricks won + instant score previews.
   - Career Leaderboard with **Bid Accuracy %** sorting alongside Wins, Win %, Avg Score, Best, and Games.
   - Inline SVG cumulative score chart (12-color palette), scrollable round-by-round scorecard matrix, per-player accuracy stats, and game notes.
-  - Offline/flaky-network draft protection via `localStorage` with a `Saved / Saving… / Unsaved · Retry` indicator.
+  - Debounced background auto-save (~1.5s after your last tap) plus full `localStorage` draft & session persistence across refreshes (in-progress rounds, earlier-round edits, New Game setup, and Import review), with a `✓ Saved / Pending… / Saving… / Unsaved · Retry` indicator.
   - Delete unfinished games (with confirmation) to cleanly remove rows from `Scores`, `Games`, and `Summary`; completed games are protected from deletion.
   - **Import Paper Sheet (via Gemini Web App)**: zero-API-key workflow supporting 2–52 players, variable formats (`10-1-10`, `1-7-1`, etc.), and `Quadratic` / `Linear` scoring.
 

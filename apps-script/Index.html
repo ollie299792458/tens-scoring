@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#306A42">
+<meta name="theme-color" content="#316A41">
 <title>Tens — Contract Whist</title>
 <style>
   :root {
     --green-900: #1f472c;
     --green-800: #275837;
-    --green-700: #306A42;
+    --green-700: #316A41;
     --green-600: #3e8053;
-    --green-200: #D2E8D2;
+    --green-200: #D1E7D3;
     --green-100: #e7f3e7;
     --green-50: #F6FAF3;
     --bg: #eef4ec;
@@ -373,6 +373,114 @@
     color: var(--muted);
   }
 
+  .pill-blue {
+    background: var(--blue-bg);
+    color: var(--blue-text);
+  }
+
+  .pill-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .seg-control {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #dce7da;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 3px;
+  }
+
+  .seg-btn {
+    min-height: 38px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 800;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .seg-btn.active {
+    background: #ffffff;
+    color: var(--green-900);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .seg-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .format-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--green-50);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+    min-height: 44px;
+  }
+
+  .stepper-btn {
+    width: 36px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--green-900);
+    font-size: 18px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stepper-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .stepper-val {
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .format-summary {
+    margin-top: 10px;
+    padding: 8px 10px;
+    background: var(--green-100);
+    border: 1px solid var(--green-200);
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--green-900);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .player-pool {
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
   .game-winner-line {
     font-size: 13px;
     font-weight: 700;
@@ -460,6 +568,11 @@
     gap: 6px;
     overflow-x: auto;
     padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .sort-pills::-webkit-scrollbar {
+    display: none;
   }
 
   .sort-pill {
@@ -627,6 +740,16 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 8px 10px;
+  }
+
+  .seat-row.is-lead {
+    border-color: #93bce8;
+    background: #f6faff;
+  }
+
+  .seat-row.is-dealer {
+    border-color: var(--amber-border);
+    background: #fffdf7;
   }
 
   .seat-num {
@@ -866,6 +989,11 @@
     border-radius: var(--radius);
     padding: 12px;
     box-shadow: var(--shadow-sm);
+  }
+
+  .player-input-card.is-lead {
+    border-color: #93bce8;
+    background: #f6faff;
   }
 
   .player-input-card.is-dealer {
@@ -1218,6 +1346,16 @@
     font-weight: 600;
   }
 
+  .lead-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--blue-text);
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
   .dealer-dot {
     display: inline-block;
     width: 6px;
@@ -1303,6 +1441,119 @@
     max-width: 90%;
     text-align: center;
   }
+
+  .textarea-input {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    background: var(--green-50);
+    color: var(--text);
+    resize: vertical;
+  }
+
+  .prompt-box {
+    margin: 10px 0 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #f3f7f2;
+    color: #243829;
+    font-size: 11.5px;
+    line-height: 1.45;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+
+  .import-warning-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 12.5px;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .inline-edit-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    background: var(--green-50);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  .inline-num-ctrl {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .inline-num-ctrl label {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .inline-num-input {
+    width: 58px;
+    height: 40px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-family: inherit;
+  }
+
+  .import-player-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 10px;
+    cursor: pointer;
+  }
+
+  .check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--green-700);
+  }
+
+  .home-action-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  table.matrix tr.row-warn td.sticky-col {
+    background: var(--red-bg);
+    color: var(--red-text);
+  }
 </style>
 </head>
 <body>
@@ -1312,14 +1563,18 @@
 (function () {
   'use strict';
 
-  var PLAYER_COLORS = ['#306A42', '#2563eb', '#c97a10', '#b83232', '#7c3aed'];
-  var CARDS_10_TO_1_TO_10 = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  var CARDS_1_TO_10_TO_1 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
-  var DEFAULT_FORMAT = '10-1-10 Quadratic';
-  var LINEAR_FORMAT = '1-10-1 Linear';
-  var TOTAL_ROUNDS = 19;
-  var DRAFT_KEY_PREFIX = 'tens_draft_v1_';
-  var MOCK_STORAGE_KEY = 'tens_mock_backend_v1';
+  var PLAYER_COLORS = [
+    '#316A41', '#2563eb', '#c97a10', '#b83232', '#7c3aed', '#0d9488',
+    '#db2777', '#4f46e5', '#ca8a04', '#059669', '#dc2626', '#475569'
+  ];
+  var MIN_PLAYERS = 2;
+  var MAX_PLAYERS = 52;
+  var DECK_SIZE = 52;
+  var DEFAULT_MAX_CARDS = 10;
+  var DEFAULT_DIRECTION = 'down-up';
+  var DEFAULT_SCORING = 'Quadratic';
+  var DRAFT_KEY_PREFIX = 'tens_draft_v2_';
+  var MOCK_STORAGE_KEY = 'tens_mock_backend_v2';
 
   var IS_APPS_SCRIPT = Boolean(
     typeof window !== 'undefined' &&
@@ -1341,7 +1596,55 @@
       .replace(/'/g, '&#39;');
   }
 
-  function computeRoundScore(bid, won, format) {
+  function getMaxCardsForPlayers(playerCount) {
+    var n = Math.floor(Number(playerCount) || 0);
+    if (!isFinite(n) || n < MIN_PLAYERS) return DEFAULT_MAX_CARDS;
+    return Math.max(1, Math.min(DEFAULT_MAX_CARDS, Math.floor(DECK_SIZE / n)));
+  }
+
+  function buildCardsSequence(maxCards, direction) {
+    var m = Math.max(1, Math.min(DEFAULT_MAX_CARDS, Math.floor(Number(maxCards) || DEFAULT_MAX_CARDS)));
+    if (m === 1) {
+      return { format: '1', cards: [1], maxCards: 1, direction: 'single' };
+    }
+    var dir = String(direction || DEFAULT_DIRECTION).toLowerCase();
+    var cards = [];
+    if (dir === 'up-down' || dir === 'up') {
+      for (var up = 1; up <= m; up++) cards.push(up);
+      for (var dn = m - 1; dn >= 1; dn--) cards.push(dn);
+      return { format: '1-' + m + '-1', cards: cards, maxCards: m, direction: 'up-down' };
+    }
+    for (var down = m; down >= 1; down--) cards.push(down);
+    for (var backUp = 2; backUp <= m; backUp++) cards.push(backUp);
+    return { format: m + '-1-' + m, cards: cards, maxCards: m, direction: 'down-up' };
+  }
+
+  function parseFormatToCards(formatStr, fallbackMaxCards) {
+    var raw = String(formatStr || '').trim();
+    var single = /^(\d+)$/.exec(raw);
+    if (single && Number(single[1]) === 1) {
+      return { format: '1', cards: [1], maxCards: 1, direction: 'single' };
+    }
+    var upDown = /^1-(\d+)-1$/.exec(raw);
+    if (upDown) return buildCardsSequence(Number(upDown[1]), 'up-down');
+    var downUp = /^(\d+)-1-\1$/.exec(raw);
+    if (downUp) return buildCardsSequence(Number(downUp[1]), 'down-up');
+    if (/1-(\d+)-1/.test(raw)) {
+      return buildCardsSequence(Number(/1-(\d+)-1/.exec(raw)[1]), 'up-down');
+    }
+    if (/(\d+)-1-\1/.test(raw)) {
+      return buildCardsSequence(Number(/(\d+)-1-\1/.exec(raw)[1]), 'down-up');
+    }
+    return buildCardsSequence(fallbackMaxCards || DEFAULT_MAX_CARDS, DEFAULT_DIRECTION);
+  }
+
+  function normalizeScoringSystem(val) {
+    return String(val || DEFAULT_SCORING).toLowerCase().indexOf('linear') !== -1
+      ? 'Linear'
+      : 'Quadratic';
+  }
+
+  function computeRoundScore(bid, won, scoringSystem) {
     if (bid === null || bid === undefined || bid === '' ||
         won === null || won === undefined || won === '') {
       return 0;
@@ -1349,7 +1652,7 @@
     var b = Number(bid);
     var w = Number(won);
     if (!isFinite(b) || !isFinite(w)) return 0;
-    if (String(format || DEFAULT_FORMAT).toLowerCase().indexOf('linear') !== -1) {
+    if (String(scoringSystem || DEFAULT_SCORING).toLowerCase().indexOf('linear') !== -1) {
       return (b === w ? 10 : 0) + w;
     }
     if (b === w) return 10 + w * w;
@@ -1380,12 +1683,17 @@
     return y + '-' + m + '-' + d;
   }
 
-  function getBiddingOrder(playerCount, dealerIndex) {
+  function getBiddingOrder(playerCount, leadIndex) {
     var order = [];
-    for (var i = 1; i <= playerCount; i++) {
-      order.push((dealerIndex + i) % playerCount);
+    for (var i = 0; i < playerCount; i++) {
+      order.push((leadIndex + i) % playerCount);
     }
     return order;
+  }
+
+  function getDealerIndexFromLead(playerCount, leadIndex) {
+    if (!playerCount) return 0;
+    return (leadIndex - 1 + playerCount) % playerCount;
   }
 
   function getDealerForbiddenBid(cards, bids, dealerIndex) {
@@ -1406,15 +1714,323 @@
     return String(n);
   }
 
+  function formatGameLabel(g) {
+    return (g && g.dateStr) ? g.dateStr : ((g && (g.gameId || g.tabName)) || 'Undated');
+  }
+
+  function toNullableInt(val) {
+    if (val === null || val === undefined || val === '' || val === '?' || val === '-') {
+      return null;
+    }
+    var n = Number(val);
+    if (!isFinite(n)) return null;
+    return Math.round(n);
+  }
+
+  function buildGeminiPrompt(knownPlayers) {
+    var namesLine = (knownPlayers && knownPlayers.length)
+      ? knownPlayers.join(', ')
+      : 'Oliver, 思斯, Michael, Hilary, Jeremy, Orbay, Ellie, Sabrina, Octavia, Katya, Luke';
+    return (
+      'Transcribe this photo of a handwritten Tens (Contract Whist) score sheet into JSON.\n' +
+      'Games can have 2 to 52 players and any symmetric card sequence (e.g. "10-1-10", "1-7-1", "8-1-8", "1-10-1", or "1").\n' +
+      'Scoring is either "Quadratic" (hit: 10+bid^2, miss: won-(won-bid)^2) or "Linear" (hit: 10+bid, miss: won).\n\n' +
+      'Known players (map abbreviations/initials to these exact names if they match): ' + namesLine + '\n\n' +
+      'Rules:\n' +
+      '- Keep players in the exact left-to-right column order shown on the paper sheet.\n' +
+      '- Set "format" to match the card sequence (e.g. "10-1-10" or "1-7-1") and "scoringSystem" to "Quadratic" or "Linear".\n' +
+      '- Set "firstLead" to the player who bids/leads FIRST in Round 1 (the dealer is the player immediately before them).\n' +
+      '- Record ONLY bid and tricks won per round (do NOT include scores).\n' +
+      '- If a player made their bid and only a tick/checkmark (✓) is written for tricks won, set won = bid.\n' +
+      '- Use null for any blank or unplayed cells.\n' +
+      '- If a cell is smudged, ambiguous, or a round\'s tricks won do not sum to the cards dealt, make your best reading and note the issue in "notes".\n' +
+      '- Return ONLY a single ```json code block matching this schema (no extra commentary):\n\n' +
+      '```json\n' +
+      '{\n' +
+      '  "date": "YYYY-MM-DD",\n' +
+      '  "format": "10-1-10",\n' +
+      '  "scoringSystem": "Quadratic",\n' +
+      '  "players": ["Name1", "Name2", "Name3", "Name4", "Name5"],\n' +
+      '  "firstLead": "Name1",\n' +
+      '  "rounds": [\n' +
+      '    { "cards": 10, "bids": [3, 0, 1, 5, 3], "wons": [3, 0, 1, 3, 3] }\n' +
+      '  ],\n' +
+      '  "notes": []\n' +
+      '}\n' +
+      '```'
+    );
+  }
+
+  function extractJsonString(rawText) {
+    var txt = String(rawText || '').trim();
+    if (!txt) {
+      throw new Error('Paste Gemini\'s JSON reply first.');
+    }
+    var fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(txt);
+    if (fenced && fenced[1]) {
+      return fenced[1].trim();
+    }
+    var start = txt.indexOf('{');
+    var end = txt.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return txt.slice(start, end + 1);
+    }
+    throw new Error('No JSON object found. Make sure you copied Gemini\'s JSON code block.');
+  }
+
+  function matchKnownPlayerName(name, knownPlayers) {
+    var clean = String(name || '').trim();
+    if (!clean) return '';
+    var lower = clean.toLowerCase();
+    var list = knownPlayers || [];
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i]).trim().toLowerCase() === lower) {
+        return list[i];
+      }
+    }
+    return clean;
+  }
+
+  function parseImportedGameJson(rawText, knownPlayers) {
+    var jsonStr = extractJsonString(rawText);
+    var parsed;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (e) {
+      throw new Error('Invalid JSON: ' + e.message);
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('JSON must be an object with "players" and "rounds".');
+    }
+
+    var rawPlayers = Array.isArray(parsed.players) ? parsed.players : [];
+    var players = [];
+    var seen = {};
+    for (var i = 0; i < rawPlayers.length; i++) {
+      var mapped = matchKnownPlayerName(rawPlayers[i], knownPlayers);
+      if (!mapped) continue;
+      if (seen[mapped]) {
+        throw new Error('Duplicate player name in JSON: ' + mapped);
+      }
+      seen[mapped] = true;
+      players.push(mapped);
+    }
+    if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
+      throw new Error('Expected ' + MIN_PLAYERS + ' to ' + MAX_PLAYERS + ' players in "players" (found ' + players.length + ').');
+    }
+
+    var notes = [];
+    if (Array.isArray(parsed.notes)) {
+      parsed.notes.forEach(function (n) {
+        var s = String(n || '').trim();
+        if (s) notes.push(s);
+      });
+    }
+
+    var dateStr = String(parsed.date || parsed.dateStr || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      dateStr = getTodayIso();
+      if (parsed.date || parsed.dateStr) {
+        notes.push('Date "' + String(parsed.date || parsed.dateStr) + '" could not be parsed; defaulted to ' + dateStr + '.');
+      }
+    }
+
+    var maxAllowed = getMaxCardsForPlayers(players.length);
+    var rawRounds = Array.isArray(parsed.rounds) ? parsed.rounds : [];
+    var formatSpec;
+    if (parsed.format) {
+      formatSpec = parseFormatToCards(parsed.format, maxAllowed);
+    } else if (rawRounds.length > 0) {
+      var peak = 0;
+      rawRounds.forEach(function (rr) {
+        var c = Number((rr && rr.cards) || 0);
+        if (c > peak) peak = c;
+      });
+      var firstCards = Number((rawRounds[0] && rawRounds[0].cards) || peak || maxAllowed);
+      var dir = peak === 1 ? 'single' : (firstCards === 1 ? 'up-down' : 'down-up');
+      formatSpec = buildCardsSequence(Math.min(maxAllowed, peak || maxAllowed), dir);
+    } else {
+      formatSpec = buildCardsSequence(maxAllowed, DEFAULT_DIRECTION);
+    }
+
+    if (formatSpec.maxCards > maxAllowed) {
+      notes.push('Format ' + formatSpec.format + ' exceeds 52/' + players.length + ' = ' + maxAllowed + ' cards; clamped to ' + maxAllowed + '.');
+      formatSpec = buildCardsSequence(maxAllowed, formatSpec.direction === 'up-down' ? 'up-down' : 'down-up');
+    }
+
+    var scoringSystem = normalizeScoringSystem(parsed.scoringSystem || parsed.scoring || parsed.format);
+
+    function findPlayerIndex(nameVal) {
+      var target = String(nameVal || '').trim().toLowerCase();
+      if (!target) return -1;
+      for (var d = 0; d < players.length; d++) {
+        if (players[d].toLowerCase() === target) return d;
+      }
+      var mappedTarget = matchKnownPlayerName(nameVal, knownPlayers).toLowerCase();
+      for (var d2 = 0; d2 < players.length; d2++) {
+        if (players[d2].toLowerCase() === mappedTarget) return d2;
+      }
+      return -1;
+    }
+
+    var firstLeadIndex = 0;
+    if (typeof parsed.firstLeadIndex === 'number' && isFinite(parsed.firstLeadIndex)) {
+      firstLeadIndex = Math.max(0, Math.min(players.length - 1, Math.round(parsed.firstLeadIndex)));
+    } else if (parsed.firstLead) {
+      var flIdx = findPlayerIndex(parsed.firstLead);
+      if (flIdx !== -1) firstLeadIndex = flIdx;
+    } else if (typeof parsed.firstDealerIndex === 'number' && isFinite(parsed.firstDealerIndex)) {
+      firstLeadIndex = (Math.max(0, Math.min(players.length - 1, Math.round(parsed.firstDealerIndex))) + 1) % players.length;
+    } else if (parsed.firstDealer) {
+      var fdIdx = findPlayerIndex(parsed.firstDealer);
+      if (fdIdx !== -1) firstLeadIndex = (fdIdx + 1) % players.length;
+    }
+
+    var rounds = formatSpec.cards.map(function (cards, ri) {
+      var item = rawRounds[ri];
+      var bids = players.map(function () { return null; });
+      var wons = players.map(function () { return null; });
+      if (item && typeof item === 'object') {
+        if (Array.isArray(item.bids)) {
+          for (var bp = 0; bp < players.length; bp++) {
+            bids[bp] = toNullableInt(item.bids[bp]);
+          }
+        }
+        if (Array.isArray(item.wons)) {
+          for (var wp = 0; wp < players.length; wp++) {
+            wons[wp] = toNullableInt(item.wons[wp]);
+          }
+        }
+        if (Array.isArray(item.pairs)) {
+          for (var pp = 0; pp < players.length; pp++) {
+            var pair = item.pairs[pp];
+            if (Array.isArray(pair)) {
+              if (!Array.isArray(item.bids)) bids[pp] = toNullableInt(pair[0]);
+              if (!Array.isArray(item.wons)) wons[pp] = toNullableInt(pair[1]);
+            }
+          }
+        }
+      }
+      return {
+        roundIndex: ri,
+        cards: cards,
+        bids: bids,
+        wons: wons
+      };
+    });
+
+    return {
+      dateStr: dateStr,
+      format: formatSpec.format,
+      direction: formatSpec.direction,
+      maxCards: formatSpec.maxCards,
+      scoringSystem: scoringSystem,
+      players: players,
+      firstLeadIndex: firstLeadIndex,
+      firstDealerIndex: getDealerIndexFromLead(players.length, firstLeadIndex),
+      rounds: rounds,
+      notes: notes
+    };
+  }
+
+  function analyzeImportedGame(draft) {
+    var n = draft.players.length;
+    var rounds = draft.rounds.map(function (r, ri) {
+      var leadIdx = (draft.firstLeadIndex + ri) % n;
+      return {
+        roundIndex: ri,
+        cards: r.cards,
+        leadIndex: leadIdx,
+        dealerIndex: getDealerIndexFromLead(n, leadIdx),
+        bids: r.bids.slice(),
+        wons: r.wons.slice(),
+        scores: []
+      };
+    });
+    var gameObj = recalcGameState({
+      gameId: 'PREVIEW',
+      tabName: 'PREVIEW',
+      dateStr: draft.dateStr,
+      format: draft.format || '10-1-10',
+      scoringSystem: draft.scoringSystem || DEFAULT_SCORING,
+      playerCount: n,
+      players: draft.players.slice(),
+      firstLeadIndex: draft.firstLeadIndex,
+      firstDealerIndex: getDealerIndexFromLead(n, draft.firstLeadIndex),
+      rounds: rounds,
+      notes: draft.notes.slice()
+    });
+    var warnings = [];
+    gameObj.rounds.forEach(function (r, ri) {
+      var bSum = 0;
+      var wSum = 0;
+      for (var p = 0; p < n; p++) {
+        if (r.bids[p] !== null) bSum += r.bids[p];
+        if (r.wons[p] !== null) wSum += r.wons[p];
+      }
+      if (r.allWonsPresent && r.wonCheck === 1) {
+        warnings.push({
+          roundIndex: ri,
+          type: 'won',
+          text: 'R' + (ri + 1) + ' (' + r.cards + 'c): Tricks won sum to ' + wSum + ' ≠ ' + r.cards + ' — tap R' + (ri + 1) + ' to fix'
+        });
+      }
+      if (r.cards > 1 && r.allBidsPresent && bSum === r.cards) {
+        warnings.push({
+          roundIndex: ri,
+          type: 'bid',
+          text: 'R' + (ri + 1) + ' (' + r.cards + 'c): Bids sum to ' + bSum + ' (Dealer Hook)'
+        });
+      }
+    });
+    return { game: gameObj, warnings: warnings };
+  }
+
+  function copyTextToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return fallbackCopyText(text);
+      });
+    }
+    return fallbackCopyText(text);
+  }
+
+  function fallbackCopyText(text) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) resolve();
+        else reject(new Error('Copy command failed'));
+      } catch (err) {
+        reject(err);
+      }
+    });
+  }
+
   function recalcGameState(game) {
     var n = game.players.length;
+    var scoringSystem = normalizeScoringSystem(game.scoringSystem || game.format);
     var totalScores = [];
     var totalBids = [];
     var totalWons = [];
+    var exactBids = [];
+    var completedPlayerRounds = [];
     for (var p = 0; p < n; p++) {
       totalScores.push(0);
       totalBids.push(0);
       totalWons.push(0);
+      exactBids.push(0);
+      completedPlayerRounds.push(0);
     }
     var completed = 0;
     var bidsEntered = 0;
@@ -1428,6 +2044,12 @@
       var allB = true;
       var allW = true;
       var scores = [];
+      if (r.leadIndex === undefined || r.leadIndex === null) {
+        r.leadIndex = game.firstLeadIndex !== undefined
+          ? (game.firstLeadIndex + ri) % n
+          : ((r.dealerIndex !== undefined ? r.dealerIndex + 1 : ri) % n);
+      }
+      r.dealerIndex = getDealerIndexFromLead(n, r.leadIndex);
       for (var j = 0; j < n; j++) {
         var b = r.bids[j];
         var w = r.wons[j];
@@ -1443,7 +2065,11 @@
           wSum += w;
           totalWons[j] += w;
         }
-        var sc = computeRoundScore(b, w, game.format);
+        if (b !== null && b !== undefined && w !== null && w !== undefined) {
+          completedPlayerRounds[j] += 1;
+          if (b === w) exactBids[j] += 1;
+        }
+        var sc = computeRoundScore(b, w, scoringSystem);
         scores.push(sc);
         totalScores[j] += sc;
       }
@@ -1463,45 +2089,58 @@
       if (allW && r.wonCheck === 1) wonMismatch += 1;
     }
 
+    game.gameId = game.gameId || game.tabName;
+    game.tabName = game.gameId;
+    game.scoringSystem = scoringSystem;
+    game.playerCount = n;
     game.totals = {
       scores: totalScores,
       bids: totalBids,
       wons: totalWons,
+      exactBids: exactBids,
+      completedPlayerRounds: completedPlayerRounds,
       wonMismatchCount: wonMismatch
     };
     game.winner = computeWinner(game.players, totalScores);
     game.completedRounds = completed;
     game.bidsEnteredRounds = bidsEntered;
     game.totalRounds = game.rounds.length;
-    game.nextRoundIndex = nextRound === -1 ? game.rounds.length - 1 : nextRound;
+    game.nextRoundIndex = nextRound === -1 ? Math.max(0, game.rounds.length - 1) : nextRound;
     game.inProgress = completed < game.rounds.length;
     return game;
   }
 
   // -------------------------------------------------------------------------
-  // Historical Seed Data for Local Preview Mode (exact Excel export values)
+  // Historical Seed Data for Local Preview Mode (all 11 games from export)
   // -------------------------------------------------------------------------
 
-  function buildSeedGame(tabName, dateStr, format, players, firstDealerIndex, pairs, notes) {
-    var cardsSeq = format.indexOf('Linear') !== -1 ? CARDS_1_TO_10_TO_1 : CARDS_10_TO_1_TO_10;
-    var rounds = cardsSeq.map(function (cards, ri) {
+  function buildSeedGame(gameId, dateStr, format, scoringSystem, players, firstLeadIndex, pairs, notes) {
+    var spec = parseFormatToCards(format, getMaxCardsForPlayers(players.length));
+    var n = players.length;
+    var rounds = spec.cards.map(function (cards, ri) {
+      var leadIdx = (firstLeadIndex + ri) % n;
       var bids = pairs[ri].map(function (pair) { return pair[0]; });
       var wons = pairs[ri].map(function (pair) { return pair[1]; });
       return {
         roundIndex: ri,
         cards: cards,
-        dealerIndex: (firstDealerIndex + ri) % players.length,
+        leadIndex: leadIdx,
+        dealerIndex: getDealerIndexFromLead(n, leadIdx),
         bids: bids,
         wons: wons,
         scores: []
       };
     });
     return recalcGameState({
-      tabName: tabName,
+      gameId: gameId,
+      tabName: gameId,
       dateStr: dateStr,
-      format: format,
+      format: spec.format,
+      scoringSystem: scoringSystem,
+      playerCount: n,
       players: players.slice(),
-      firstDealerIndex: firstDealerIndex,
+      firstLeadIndex: firstLeadIndex,
+      firstDealerIndex: getDealerIndexFromLead(n, firstLeadIndex),
       rounds: rounds,
       notes: notes ? notes.slice() : []
     });
@@ -1510,8 +2149,32 @@
   function createSeedDatabase() {
     var games = [
       buildSeedGame(
-        '20261225', '2026-12-25', DEFAULT_FORMAT,
-        ['Michael', 'Jeremy', 'Hilary', 'Oliver', '思斯'], 0,
+        '20261226', '2026-12-26', '1-7-1', 'Quadratic',
+        ['Jeremy', 'Oliver', 'Octavia', 'Hilary', 'Katya', 'Luke', '思斯'], 0,
+        [
+          [[0,0],[0,0],[1,0],[0,0],[0,0],[0,0],[1,1]],
+          [[0,0],[1,0],[0,0],[1,1],[1,0],[2,1],[0,0]],
+          [[0,0],[1,0],[0,0],[0,0],[2,2],[1,1],[0,0]],
+          [[0,0],[2,2],[0,1],[0,0],[0,0],[1,1],[0,0]],
+          [[1,1],[2,2],[0,0],[1,0],[2,0],[1,1],[1,1]],
+          [[0,0],[1,1],[1,1],[1,2],[0,0],[0,0],[2,2]],
+          [[0,1],[0,0],[1,1],[4,3],[0,0],[1,1],[3,1]],
+          [[1,1],[0,0],[1,1],[1,2],[0,0],[0,1],[2,2]],
+          [[1,2],[1,1],[1,1],[0,0],[1,0],[0,0],[0,1]],
+          [[1,1],[0,0],[1,1],[1,1],[1,1],[0,0],[1,0]],
+          [[1,0],[0,0],[1,1],[1,1],[0,0],[0,0],[2,1]],
+          [[1,1],[0,0],[1,1],[0,0],[0,0],[1,0],[0,0]],
+          [[0,0],[0,0],[0,0],[0,0],[1,1],[0,0],[0,0]]
+        ],
+        [
+          '- Round 4 (up), Luke: Bid 1, won 1 gives +11 (total 103); paper added +10 (total 102).',
+          '- Round 6 (down): Paper scores imply 7 tricks total (J:1, Ol:0, Oc:1, H:2, K:0, L:1, S:2) in a 6-card round.',
+          '- Round 2 (down), Jeremy: Bid 1, won 1 gives +11 (total 104); paper added +10 (total 103).'
+        ]
+      ),
+      buildSeedGame(
+        '20261225', '2026-12-25', '10-1-10', 'Quadratic',
+        ['Michael', 'Jeremy', 'Hilary', 'Oliver', '思斯'], 1,
         [
           [[3,3],[0,0],[1,1],[5,3],[3,3]],
           [[0,2],[3,3],[0,0],[2,1],[3,3]],
@@ -1534,15 +2197,14 @@
           [[3,2],[1,1],[0,0],[5,4],[2,3]]
         ],
         [
-          'Notes on handwritten score sheet discrepancies:',
           '- Round 9 (down): Michael bid 0, won 2 — formula gives -2 (total 132); paper subtracted 4 (total 130).',
           '- Round 4 (down): Paper recorded all 5 players making their bids (M:0, J:1, H:0, O:2, S:0), summing to 3 tricks in a 4-card round (flagged by Won Check).',
           '- Round 8 (up): Hilary bid 1, won 1 — formula gives +11 (total 185); paper added +10 (total 184).'
         ]
       ),
       buildSeedGame(
-        '20251005', '2025-10-05', DEFAULT_FORMAT,
-        ['Oliver', 'Orbay', 'Ellie', 'Sabrina', '思斯'], 1,
+        '20251005', '2025-10-05', '10-1-10', 'Quadratic',
+        ['Oliver', 'Orbay', 'Ellie', 'Sabrina', '思斯'], 2,
         [
           [[1,1],[3,2],[3,2],[4,4],[1,1]],
           [[2,2],[0,0],[1,1],[2,2],[3,4]],
@@ -1566,8 +2228,8 @@
         ]
       ),
       buildSeedGame(
-        '20251004', '2025-10-04', DEFAULT_FORMAT,
-        ['思斯', 'Ellie', 'Sabrina', 'Orbay', 'Oliver'], 3,
+        '20251004', '2025-10-04', '10-1-10', 'Quadratic',
+        ['思斯', 'Ellie', 'Sabrina', 'Orbay', 'Oliver'], 4,
         [
           [[4,3],[2,1],[1,2],[5,4],[0,0]],
           [[0,0],[3,3],[1,3],[3,3],[1,0]],
@@ -1591,8 +2253,126 @@
         ]
       ),
       buildSeedGame(
-        '20180802', '2018-08-02', LINEAR_FORMAT,
-        ['思斯', 'Oliver', 'Michael', 'Hilary', 'Jeremy'], 3,
+        'Undated 1', '', '10-1-10', 'Quadratic',
+        ['Michael', '思斯', 'Oliver', 'Hilary', 'Jeremy'], 0,
+        [
+          [[4,4],[3,5],[0,0],[1,1],[0,0]],
+          [[2,3],[3,3],[0,0],[1,1],[2,2]],
+          [[2,2],[1,1],[3,3],[0,0],[1,2]],
+          [[2,2],[2,2],[0,0],[0,1],[2,2]],
+          [[1,0],[3,4],[2,1],[1,1],[0,0]],
+          [[1,0],[0,0],[1,2],[2,2],[2,1]],
+          [[1,2],[1,1],[1,0],[0,0],[0,0]],
+          [[2,2],[1,0],[0,0],[1,1],[0,0]],
+          [[0,0],[0,0],[2,1],[1,1],[0,0]],
+          [[0,0],[1,1],[0,0],[0,0],[0,0]],
+          [[0,0],[2,2],[0,0],[0,0],[1,0]],
+          [[0,0],[0,0],[1,1],[1,2],[0,0]],
+          [[2,2],[0,0],[2,1],[2,1],[0,0]],
+          [[1,0],[0,1],[0,1],[1,1],[2,2]],
+          [[2,3],[0,0],[1,0],[2,2],[0,1]],
+          [[2,1],[0,0],[1,1],[2,2],[3,3]],
+          [[0,0],[4,4],[1,2],[4,2],[1,0]],
+          [[3,3],[1,1],[3,3],[1,1],[0,1]],
+          [[5,3],[3,3],[6,3],[1,1],[0,0]]
+        ],
+        [
+          '- Round 4 (down): Paper scores imply 3 tricks total (M:2, S:1, O:0, H:0, J:0) in a 4-card round.',
+          '- Round 8 (up), 思斯: Bid 4, won 4 gives +26 (total 199); paper added +16 (total 189).',
+          '- Round 10 (up), Oliver: Bid 6, won 3 gives -6 (total 114); paper subtracted 1 (total 119).'
+        ]
+      ),
+      buildSeedGame(
+        'Undated 2', '', '10-1-10', 'Quadratic',
+        ['Oliver', 'Hilary', '思斯', 'Michael'], 0,
+        [
+          [[2,5],[1,1],[1,0],[5,4]],
+          [[1,1],[3,3],[4,3],[2,2]],
+          [[3,3],[1,1],[2,2],[1,2]],
+          [[0,0],[2,3],[2,2],[2,2]],
+          [[1,2],[1,3],[1,0],[2,1]],
+          [[1,2],[1,0],[1,0],[3,3]],
+          [[1,1],[1,0],[1,1],[2,2]],
+          [[1,0],[0,2],[0,0],[1,1]],
+          [[0,0],[1,2],[0,0],[0,0]],
+          [[0,0],[0,0],[0,0],[0,1]],
+          [[0,1],[2,1],[1,1],[0,0]],
+          [[1,2],[1,1],[0,0],[0,0]],
+          [[1,1],[1,2],[1,1],[0,0]],
+          [[0,0],[1,4],[0,0],[3,1]],
+          [[1,1],[0,0],[1,1],[2,4]],
+          [[1,1],[1,2],[2,2],[4,2]],
+          [[1,1],[1,1],[3,4],[2,2]],
+          [[1,4],[2,2],[2,2],[3,1]],
+          [[5,3],[3,2],[3,3],[5,2]]
+        ],
+        [
+          '- Paper frequently subtracted diff^2 without adding back tricks won. Formula totals: O 117 (paper 114), H 93 (paper 88), 思斯 171, M 115 (paper 109).',
+          '- Round 2 (up): Paper scores imply 3 tricks total (O:1, H:1, S:1, M:0) in a 2-card round.'
+        ]
+      ),
+      buildSeedGame(
+        'Undated 3', '', '10-1-10', 'Quadratic',
+        ['思斯', 'Oliver', 'Hilary', 'Michael'], 0,
+        [
+          [[3,2],[0,0],[2,2],[4,6]],
+          [[3,2],[2,1],[1,2],[2,4]],
+          [[1,2],[1,1],[0,0],[4,5]],
+          [[1,3],[1,1],[1,1],[2,2]],
+          [[1,1],[0,0],[2,2],[2,3]],
+          [[0,1],[1,1],[1,3],[0,0]],
+          [[0,0],[1,1],[1,1],[3,2]],
+          [[0,0],[0,1],[0,0],[2,2]],
+          [[0,0],[0,1],[1,1],[0,0]],
+          [[0,0],[1,1],[0,0],[0,0]],
+          [[0,0],[0,1],[0,0],[1,1]],
+          [[0,0],[0,0],[2,2],[2,1]],
+          [[1,2],[0,1],[2,1],[0,0]],
+          [[1,3],[1,1],[1,1],[0,0]],
+          [[2,3],[0,0],[1,1],[2,2]],
+          [[2,2],[2,1],[1,0],[3,2]],
+          [[3,3],[3,2],[1,1],[2,2]],
+          [[4,3],[2,2],[1,1],[3,3]],
+          [[4,3],[5,4],[1,1],[2,2]]
+        ],
+        [
+          '- Round 7 (up): Paper scores imply 5 tricks total (S:2, O:1, H:0, M:2) in a 7-card round.',
+          '- Round 9 (up), 思斯: Bid 4, won 3 gives +2 (total 112); paper added +3 (total 113).'
+        ]
+      ),
+      buildSeedGame(
+        'Undated 4', '', '10-1-10', 'Quadratic',
+        ['Oliver', '思斯', 'Jeremy', 'Michael', 'Hilary'], 0,
+        [
+          [[2,2],[2,1],[0,0],[3,5],[2,2]],
+          [[3,4],[4,3],[0,1],[0,0],[1,1]],
+          [[0,0],[3,4],[0,0],[3,3],[1,1]],
+          [[3,3],[2,2],[1,1],[1,1],[1,1]],
+          [[0,1],[1,1],[0,1],[4,2],[0,1]],
+          [[2,2],[1,1],[1,0],[2,2],[0,0]],
+          [[0,0],[2,1],[1,0],[2,1],[0,2]],
+          [[1,0],[0,0],[0,0],[0,2],[1,1]],
+          [[1,0],[1,0],[2,2],[0,0],[0,0]],
+          [[0,1],[1,0],[0,0],[0,0],[0,0]],
+          [[2,1],[0,0],[1,1],[0,0],[0,0]],
+          [[0,0],[2,1],[1,1],[1,1],[0,0]],
+          [[1,0],[2,1],[0,0],[2,1],[0,0]],
+          [[0,0],[0,0],[0,0],[2,1],[2,4]],
+          [[2,2],[1,1],[0,0],[2,1],[0,2]],
+          [[0,0],[1,1],[1,1],[4,3],[2,2]],
+          [[3,4],[1,0],[0,1],[0,0],[2,2]],
+          [[4,4],[0,1],[1,0],[4,3],[1,1]],
+          [[2,1],[3,3],[5,5],[1,1],[1,0]]
+        ],
+        [
+          '- Round 7 (down): All 5 players scored as making bids (sum = 8 tricks in a 7-card round).',
+          '- Round 4 (up): Paper scores imply 2 tricks total (O:0, S:1, J:0, M:1, H:0) in a 4-card round.',
+          '- Round 8 (up): Paper scores imply 7 tricks total (O:4, S:0, J:1, M:0, H:2) in an 8-card round.'
+        ]
+      ),
+      buildSeedGame(
+        '20180802', '2018-08-02', '1-10-1', 'Linear',
+        ['思斯', 'Oliver', 'Michael', 'Hilary', 'Jeremy'], 4,
         [
           [[1,1],[0,0],[0,0],[0,0],[0,0]],
           [[0,0],[0,0],[1,1],[0,0],[1,1]],
@@ -1616,8 +2396,8 @@
         ]
       ),
       buildSeedGame(
-        '20180731', '2018-07-31', LINEAR_FORMAT,
-        ['Oliver', 'Michael', 'Jeremy', 'Hilary', '思斯'], 3,
+        '20180731', '2018-07-31', '1-10-1', 'Linear',
+        ['Oliver', 'Michael', 'Jeremy', 'Hilary', '思斯'], 4,
         [
           [[0,0],[0,0],[0,0],[1,1],[0,0]],
           [[1,0],[0,1],[1,1],[0,0],[0,0]],
@@ -1641,8 +2421,8 @@
         ]
       ),
       buildSeedGame(
-        '20180729', '2018-07-29', LINEAR_FORMAT,
-        ['思斯', 'Jeremy', 'Michael', 'Hilary', 'Oliver'], 2,
+        '20180729', '2018-07-29', '1-10-1', 'Linear',
+        ['思斯', 'Jeremy', 'Michael', 'Hilary', 'Oliver'], 3,
         [
           [[1,1],[0,0],[0,0],[0,0],[0,0]],
           [[1,1],[1,1],[0,0],[0,0],[0,0]],
@@ -1669,7 +2449,7 @@
 
     return {
       spreadsheetName: 'Tens Scores (Local Preview)',
-      knownPlayers: ['Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina'],
+      knownPlayers: ['Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Katya', 'Luke'],
       games: games
     };
   }
@@ -1704,7 +2484,7 @@
     var stats = {};
 
     known.forEach(function (name) {
-      stats[name] = { games: 0, wins: 0, total: 0, high: -Infinity, low: Infinity };
+      stats[name] = { games: 0, wins: 0, total: 0, high: -Infinity, low: Infinity, exactBids: 0, playedRounds: 0 };
     });
 
     db.games.forEach(function (g) {
@@ -1714,22 +2494,27 @@
         var sc = g.totals.scores[idx];
         scoresByPlayer[name] = sc;
         if (!stats[name]) {
-          stats[name] = { games: 0, wins: 0, total: 0, high: -Infinity, low: Infinity };
+          stats[name] = { games: 0, wins: 0, total: 0, high: -Infinity, low: Infinity, exactBids: 0, playedRounds: 0 };
           known.push(name);
         }
         stats[name].games += 1;
         stats[name].total += sc;
         if (sc > stats[name].high) stats[name].high = sc;
         if (sc < stats[name].low) stats[name].low = sc;
+        stats[name].exactBids += g.totals.exactBids[idx] || 0;
+        stats[name].playedRounds += g.totals.completedPlayerRounds[idx] || 0;
       });
       if (g.winner && g.winner !== 'Draw!' && g.winner !== 'N/A' && stats[g.winner]) {
         stats[g.winner].wins += 1;
       }
-      var maxScore = Math.max.apply(null, g.totals.scores);
+      var maxScore = g.totals.scores.length ? Math.max.apply(null, g.totals.scores) : 0;
       gamesSummary.push({
+        gameId: g.gameId,
+        tabName: g.gameId,
         dateStr: g.dateStr,
-        tabName: g.tabName,
         format: g.format,
+        scoringSystem: g.scoringSystem,
+        playerCount: g.playerCount,
         winner: g.winner,
         winningScore: maxScore,
         scoresByPlayer: scoresByPlayer,
@@ -1740,9 +2525,12 @@
       });
       if (g.inProgress) {
         activeGames.push({
-          tabName: g.tabName,
+          gameId: g.gameId,
+          tabName: g.gameId,
           dateStr: g.dateStr,
           format: g.format,
+          scoringSystem: g.scoringSystem,
+          playerCount: g.playerCount,
           players: g.players.slice(),
           scoresByPlayer: scoresByPlayer,
           leader: g.winner,
@@ -1765,7 +2553,8 @@
         avgScore: st.games > 0 ? st.total / st.games : 0,
         highScore: st.high === -Infinity ? 0 : st.high,
         lowScore: st.low === Infinity ? 0 : st.low,
-        totalScore: st.total
+        totalScore: st.total,
+        bidAccuracy: st.playedRounds > 0 ? st.exactBids / st.playedRounds : 0
       };
     });
 
@@ -1807,77 +2596,158 @@
             if (method === 'getAppData') {
               resolve(buildAppDataFromMockDb(db));
             } else if (method === 'getGame') {
-              var found = db.games.find(function (g) { return g.tabName === arg; });
+              var found = db.games.find(function (g) { return g.gameId === arg || g.tabName === arg; });
               if (!found) throw new Error('Game not found: ' + arg);
               resolve(clone(recalcGameState(found)));
             } else if (method === 'createGame') {
-              var existingNames = db.games.map(function (g) { return g.tabName; });
+              var existingIds = db.games.map(function (g) { return g.gameId || g.tabName; });
               var base = arg.dateStr.replace(/-/g, '');
-              var tab = base;
+              var gid = base;
               var suf = 2;
-              while (existingNames.indexOf(tab) !== -1) {
-                tab = base + '-' + suf;
+              while (existingIds.indexOf(gid) !== -1) {
+                gid = base + '-' + suf;
                 suf += 1;
               }
               arg.players.forEach(function (name) {
                 if (db.knownPlayers.indexOf(name) === -1) db.knownPlayers.push(name);
               });
-              var rounds = CARDS_10_TO_1_TO_10.map(function (cards, ri) {
+              var n = arg.players.length;
+              var maxAllowed = getMaxCardsForPlayers(n);
+              var reqMax = arg.maxCards ? Math.max(1, Math.min(maxAllowed, Number(arg.maxCards))) : maxAllowed;
+              var spec = arg.format
+                ? parseFormatToCards(arg.format, reqMax)
+                : buildCardsSequence(reqMax, arg.direction || DEFAULT_DIRECTION);
+              var scoringSys = normalizeScoringSystem(arg.scoringSystem || arg.format);
+              var firstLead = arg.firstLeadIndex !== undefined
+                ? Number(arg.firstLeadIndex)
+                : (arg.firstDealerIndex !== undefined ? (Number(arg.firstDealerIndex) + 1) % n : 0);
+              var rounds = spec.cards.map(function (cards, ri) {
+                var leadIdx = (firstLead + ri) % n;
                 return {
                   roundIndex: ri,
                   cards: cards,
-                  dealerIndex: (arg.firstDealerIndex + ri) % arg.players.length,
+                  leadIndex: leadIdx,
+                  dealerIndex: getDealerIndexFromLead(n, leadIdx),
                   bids: arg.players.map(function () { return null; }),
                   wons: arg.players.map(function () { return null; }),
                   scores: arg.players.map(function () { return 0; })
                 };
               });
               var created = recalcGameState({
-                tabName: tab,
+                gameId: gid,
+                tabName: gid,
                 dateStr: arg.dateStr,
-                format: DEFAULT_FORMAT,
+                format: spec.format,
+                scoringSystem: scoringSys,
+                playerCount: n,
                 players: arg.players.slice(),
-                firstDealerIndex: arg.firstDealerIndex,
+                firstLeadIndex: firstLead,
+                firstDealerIndex: getDealerIndexFromLead(n, firstLead),
                 rounds: rounds,
                 notes: []
               });
               db.games.unshift(created);
               saveMockDb(db);
-              resolve({ tabName: tab, game: clone(created) });
+              resolve({ gameId: gid, tabName: gid, game: clone(created) });
             } else if (method === 'saveRound') {
-              var target = db.games.find(function (g) { return g.tabName === arg.tabName; });
-              if (!target) throw new Error('Game not found: ' + arg.tabName);
+              var targetId = arg.gameId || arg.tabName;
+              var target = db.games.find(function (g) { return g.gameId === targetId || g.tabName === targetId; });
+              if (!target) throw new Error('Game not found: ' + targetId);
               var rr = target.rounds[arg.roundIndex];
               rr.bids = arg.bids.slice();
               rr.wons = arg.wons.slice();
               recalcGameState(target);
               saveMockDb(db);
               resolve({ ok: true, game: clone(target) });
-            } else if (method === 'updateFirstDealer') {
-              var dt = db.games.find(function (g) { return g.tabName === arg.tabName; });
-              if (!dt) throw new Error('Game not found: ' + arg.tabName);
-              dt.firstDealerIndex = arg.firstDealerIndex;
+            } else if (method === 'updateFirstLead' || method === 'updateFirstDealer') {
+              var dtId = arg.gameId || arg.tabName;
+              var dt = db.games.find(function (g) { return g.gameId === dtId || g.tabName === dtId; });
+              if (!dt) throw new Error('Game not found: ' + dtId);
+              var dn = dt.players.length;
+              var newLead = arg.firstLeadIndex !== undefined
+                ? Number(arg.firstLeadIndex)
+                : (arg.firstDealerIndex !== undefined ? (Number(arg.firstDealerIndex) + 1) % dn : 0);
+              dt.firstLeadIndex = newLead;
+              dt.firstDealerIndex = getDealerIndexFromLead(dn, newLead);
               dt.rounds.forEach(function (round, idx) {
-                round.dealerIndex = (arg.firstDealerIndex + idx) % dt.players.length;
+                round.leadIndex = (newLead + idx) % dn;
+                round.dealerIndex = getDealerIndexFromLead(dn, round.leadIndex);
               });
               saveMockDb(db);
               resolve({ ok: true, game: clone(dt) });
             } else if (method === 'addGameNote') {
-              var nt = db.games.find(function (g) { return g.tabName === arg.tabName; });
-              if (!nt) throw new Error('Game not found: ' + arg.tabName);
-              if (!nt.notes.length) nt.notes.push('Notes:');
-              nt.notes.push('- ' + arg.note);
+              var ntId = arg.gameId || arg.tabName;
+              var nt = db.games.find(function (g) { return g.gameId === ntId || g.tabName === ntId; });
+              if (!nt) throw new Error('Game not found: ' + ntId);
+              var cleanNote = String(arg.note || '').trim();
+              nt.notes.push(cleanNote.indexOf('- ') === 0 ? cleanNote : ('- ' + cleanNote));
               saveMockDb(db);
               resolve({ ok: true, game: clone(nt) });
             } else if (method === 'deleteGame') {
-              var delTab = typeof arg === 'string' ? arg : (arg && arg.tabName);
-              var delIdx = db.games.findIndex(function (g) { return g.tabName === delTab; });
-              if (delIdx === -1) throw new Error('Game not found: ' + delTab);
+              var delId = typeof arg === 'string' ? arg : (arg && (arg.gameId || arg.tabName));
+              var delIdx = db.games.findIndex(function (g) { return g.gameId === delId || g.tabName === delId; });
+              if (delIdx === -1) throw new Error('Game not found: ' + delId);
               var delGame = recalcGameState(db.games[delIdx]);
               if (!delGame.inProgress) throw new Error('Completed games cannot be deleted.');
               db.games.splice(delIdx, 1);
               saveMockDb(db);
-              resolve({ ok: true, deletedTab: delTab, appData: buildAppDataFromMockDb(db) });
+              resolve({ ok: true, deletedTab: delId, deletedGameId: delId, appData: buildAppDataFromMockDb(db) });
+            } else if (method === 'importGame') {
+              var impExisting = db.games.map(function (g) { return g.gameId || g.tabName; });
+              var impBase = arg.dateStr.replace(/-/g, '');
+              var impId = impBase;
+              var impSuf = 2;
+              while (impExisting.indexOf(impId) !== -1) {
+                impId = impBase + '-' + impSuf;
+                impSuf += 1;
+              }
+              arg.players.forEach(function (name) {
+                if (db.knownPlayers.indexOf(name) === -1) db.knownPlayers.push(name);
+              });
+              var impN = arg.players.length;
+              var impMax = getMaxCardsForPlayers(impN);
+              var impSpec = parseFormatToCards(arg.format, impMax);
+              var impScoring = normalizeScoringSystem(arg.scoringSystem || arg.format);
+              var impLead = arg.firstLeadIndex !== undefined
+                ? Number(arg.firstLeadIndex)
+                : (arg.firstDealerIndex !== undefined ? (Number(arg.firstDealerIndex) + 1) % impN : 0);
+              var impRounds = impSpec.cards.map(function (cards, ri) {
+                var src = (arg.rounds && arg.rounds[ri]) || {};
+                var leadIdx = (impLead + ri) % impN;
+                return {
+                  roundIndex: ri,
+                  cards: cards,
+                  leadIndex: leadIdx,
+                  dealerIndex: getDealerIndexFromLead(impN, leadIdx),
+                  bids: arg.players.map(function (_, p) {
+                    return Array.isArray(src.bids) ? toNullableInt(src.bids[p]) : null;
+                  }),
+                  wons: arg.players.map(function (_, p) {
+                    return Array.isArray(src.wons) ? toNullableInt(src.wons[p]) : null;
+                  }),
+                  scores: arg.players.map(function () { return 0; })
+                };
+              });
+              var impNotes = (Array.isArray(arg.notes) ? arg.notes : [])
+                .map(function (x) { return String(x || '').trim(); })
+                .filter(Boolean)
+                .map(function (line) { return line.indexOf('- ') === 0 ? line : ('- ' + line); });
+              var imported = recalcGameState({
+                gameId: impId,
+                tabName: impId,
+                dateStr: arg.dateStr,
+                format: impSpec.format,
+                scoringSystem: impScoring,
+                playerCount: impN,
+                players: arg.players.slice(),
+                firstLeadIndex: impLead,
+                firstDealerIndex: getDealerIndexFromLead(impN, impLead),
+                rounds: impRounds,
+                notes: impNotes
+              });
+              db.games.unshift(imported);
+              saveMockDb(db);
+              resolve({ ok: true, gameId: impId, tabName: impId, game: clone(imported), appData: buildAppDataFromMockDb(db) });
             } else {
               throw new Error('Unknown method: ' + method);
             }
@@ -1915,12 +2785,15 @@
     loading: true,
     error: null,
     appData: null,
-    leaderboardSort: 'wins', // wins | winRate | avgScore | highScore | gamesPlayed
+    leaderboardSort: 'wins', // wins | winRate | avgScore | bidAccuracy | highScore | gamesPlayed
     newGame: {
       dateStr: getTodayIso(),
       players: [],
       guestInput: '',
-      firstDealerIndex: 0,
+      firstLeadIndex: 0,
+      direction: DEFAULT_DIRECTION,
+      maxCards: DEFAULT_MAX_CARDS,
+      scoringSystem: DEFAULT_SCORING,
       creating: false
     },
     currentGame: null,
@@ -1934,6 +2807,16 @@
     dealerPickerOpen: false,
     deleteTarget: null,
     deleting: false,
+    importFlow: {
+      step: 'prompt', // prompt | review
+      promptExpanded: false,
+      rawText: '',
+      parseError: null,
+      draft: null,
+      saveNotes: true,
+      editingRoundIndex: null,
+      saving: false
+    },
     noteInput: '',
     toastMsg: null,
     toastTimer: null
@@ -2063,16 +2946,23 @@
 
   function submitNewGame() {
     var ng = state.newGame;
-    if (ng.players.length < 3 || ng.players.length > 5) {
-      showToast('Pick 3 to 5 players');
+    if (ng.players.length < MIN_PLAYERS || ng.players.length > MAX_PLAYERS) {
+      showToast('Pick ' + MIN_PLAYERS + ' to ' + MAX_PLAYERS + ' players');
       return;
     }
+    var maxAllowed = getMaxCardsForPlayers(ng.players.length);
+    var effectiveMax = Math.max(1, Math.min(maxAllowed, ng.maxCards || maxAllowed));
+    var spec = buildCardsSequence(effectiveMax, ng.direction);
     ng.creating = true;
     render();
     Api.call('createGame', {
       dateStr: ng.dateStr,
       players: ng.players.slice(),
-      firstDealerIndex: ng.firstDealerIndex
+      firstLeadIndex: 0,
+      format: spec.format,
+      direction: spec.direction,
+      maxCards: spec.maxCards,
+      scoringSystem: ng.scoringSystem
     })
       .then(function (res) {
         ng.creating = false;
@@ -2082,7 +2972,7 @@
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
         selectRound(0, 'bid');
-        showToast('Created tab ' + res.tabName);
+        showToast('Created game ' + (res.gameId || res.tabName) + ' (' + spec.format + ')');
         Api.call('getAppData').then(function (d) { state.appData = d; }).catch(function () {});
         window.scrollTo(0, 0);
         render();
@@ -2151,9 +3041,27 @@
       );
     }
 
+    if (v === 'import') {
+      var backAct = state.importFlow.step === 'review' ? 'import-back-to-prompt' : 'go-home';
+      var impSub = state.importFlow.step === 'review' ? 'Step 2 · Review & fix' : 'Step 1 · Scan with Gemini';
+      return (
+        '<header class="top-bar">' +
+          '<div class="top-bar-left">' +
+            '<button class="icon-btn" data-action="' + backAct + '" aria-label="Back">←</button>' +
+            '<div style="min-width:0">' +
+              '<div class="brand-title">Import Paper Sheet</div>' +
+              '<span class="brand-sub">' + impSub + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</header>'
+      );
+    }
+
     var game = state.currentGame;
-    var title = game ? game.dateStr : 'Game';
-    var sub = game ? ('Tab ' + game.tabName + (game.format.indexOf('Linear') !== -1 ? ' · Linear' : '')) : '';
+    var title = game ? formatGameLabel(game) : 'Game';
+    var sub = game
+      ? (game.format + ' · ' + normalizeScoringSystem(game.scoringSystem || game.format) + (game.playerCount !== 5 ? (' · ' + game.playerCount + 'P') : ''))
+      : '';
     var toggleLabel = state.gameSubView === 'round' ? 'Scorecard' : 'Play';
     var toggleAction = state.gameSubView === 'round' ? 'show-scorecard' : 'show-round';
     return (
@@ -2180,23 +3088,26 @@
 
     if (data.activeGames && data.activeGames.length > 0) {
       var ag = data.activeGames[0];
-      var pct = Math.round((ag.completedRounds / ag.totalRounds) * 100);
+      var pct = Math.round((ag.completedRounds / Math.max(1, ag.totalRounds)) * 100);
       var leaderText = ag.leader && ag.leader !== 'N/A'
         ? (ag.leader === 'Draw!' ? 'Tied ' + ag.winningScore : 'Leader: ' + ag.leader + ' (' + ag.winningScore + ')')
         : 'Ready to deal Round 1';
+      var agPlayersTitle = ag.players.length > 8
+        ? (ag.players.length + ' Players · ' + ag.players.slice(0, 5).join(', ') + '…')
+        : ag.players.join(' · ');
       html.push(
         '<div class="card hero-card">' +
-          '<div class="hero-eyebrow">Game in Progress</div>' +
-          '<h2 class="hero-title">' + escapeHtml(ag.players.join(' · ')) + '</h2>' +
+          '<div class="hero-eyebrow">Game in Progress · ' + escapeHtml(ag.format + ' · ' + normalizeScoringSystem(ag.scoringSystem || ag.format)) + '</div>' +
+          '<h2 class="hero-title">' + escapeHtml(agPlayersTitle) + '</h2>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '<div class="hero-meta">' +
             '<span>Round ' + (ag.nextRoundIndex + 1) + ' of ' + ag.totalRounds + ' (' + ag.completedRounds + ' done)</span>' +
             '<span>' + escapeHtml(leaderText) + '</span>' +
           '</div>' +
-          '<button class="btn btn-hero" data-action="open-game" data-tab="' + escapeHtml(ag.tabName) + '" data-sub="round">' +
+          '<button class="btn btn-hero" data-action="open-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '" data-sub="round">' +
             'Continue Round ' + (ag.nextRoundIndex + 1) + ' →' +
           '</button>' +
-          '<button class="btn btn-hero-danger" data-action="prompt-delete-game" data-tab="' + escapeHtml(ag.tabName) + '">' +
+          '<button class="btn btn-hero-danger" data-action="prompt-delete-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '">' +
             'Delete Unfinished Game' +
           '</button>' +
         '</div>'
@@ -2206,11 +3117,17 @@
         '<div class="card hero-card">' +
           '<div class="hero-eyebrow">Ready to Play</div>' +
           '<h2 class="hero-title">Start a New Tens Game</h2>' +
-          '<div class="hero-meta"><span>10 → 1 → 10 Quadratic · Auto-saved to Google Sheets</span></div>' +
+          '<div class="hero-meta"><span>2–52 players · Auto-scaled rounds · Saved to Google Sheets</span></div>' +
           '<button class="btn btn-hero" data-action="go-new-game">+ Start New Game</button>' +
         '</div>'
       );
     }
+
+    html.push(
+      '<button class="btn btn-secondary" data-action="go-import">' +
+        '📷 Import Paper Sheet (via Gemini)' +
+      '</button>'
+    );
 
     html.push(
       '<div class="section-head">' +
@@ -2222,12 +3139,15 @@
       html.push('<div class="card" style="text-align:center;color:var(--muted)">No games logged yet.</div>');
     } else {
       data.games.forEach(function (g) {
-        var isLinear = g.format && g.format.indexOf('Linear') !== -1;
+        var scoring = normalizeScoringSystem(g.scoringSystem || g.format);
+        var isLinear = scoring === 'Linear';
+        var pCount = g.playerCount || Object.keys(g.scoresByPlayer || {}).length;
         var playerNames = Object.keys(g.scoresByPlayer || {});
         playerNames.sort(function (a, b) {
           return (g.scoresByPlayer[b] || 0) - (g.scoresByPlayer[a] || 0);
         });
-        var chips = playerNames.map(function (name) {
+        var maxChips = 10;
+        var chips = playerNames.slice(0, maxChips).map(function (name) {
           var isWin = name === g.winner;
           return (
             '<span class="score-chip' + (isWin ? ' is-winner' : '') + '">' +
@@ -2235,20 +3155,27 @@
             '</span>'
           );
         }).join('');
+        if (playerNames.length > maxChips) {
+          chips += '<span class="score-chip">+' + (playerNames.length - maxChips) + ' more</span>';
+        }
 
+        var countPill = pCount !== 5
+          ? '<span class="pill pill-blue">' + pCount + 'P</span>'
+          : '';
+        var formatBadge = escapeHtml(g.format || '10-1-10') + ' · ' + scoring;
         var statusPill = g.inProgress
           ? '<span class="pill pill-amber">' + g.completedRounds + '/' + g.totalRounds + '</span>'
-          : '<span class="pill ' + (isLinear ? 'pill-muted' : 'pill-green') + '">' + (isLinear ? 'Linear' : 'Quadratic') + '</span>';
+          : '<span class="pill ' + (isLinear ? 'pill-muted' : 'pill-green') + '">' + formatBadge + '</span>';
 
         var winLine = g.inProgress
           ? '<span>In progress · ' + escapeHtml(g.winner && g.winner !== 'N/A' ? 'Leading: ' + g.winner : 'Round ' + (g.completedRounds + 1)) + '</span>'
           : '<span>👑 ' + escapeHtml(g.winner || 'N/A') + ' · ' + g.winningScore + ' pts</span>';
 
         html.push(
-          '<button class="game-card" data-action="open-game" data-tab="' + escapeHtml(g.tabName) + '" data-sub="' + (g.inProgress ? 'round' : 'scorecard') + '">' +
+          '<button class="game-card" data-action="open-game" data-tab="' + escapeHtml(g.gameId || g.tabName) + '" data-sub="' + (g.inProgress ? 'round' : 'scorecard') + '">' +
             '<div class="game-card-top">' +
-              '<span class="game-date">' + escapeHtml(g.dateStr) + '</span>' +
-              statusPill +
+              '<span class="game-date">' + escapeHtml(formatGameLabel(g)) + '</span>' +
+              '<span class="pill-group">' + countPill + statusPill + '</span>' +
             '</div>' +
             '<div class="game-winner-line">' + winLine + '</div>' +
             '<div class="score-chips">' + chips + '</div>' +
@@ -2276,6 +3203,7 @@
       { key: 'wins', label: 'Wins' },
       { key: 'winRate', label: 'Win %' },
       { key: 'avgScore', label: 'Avg Score' },
+      { key: 'bidAccuracy', label: 'Accuracy' },
       { key: 'highScore', label: 'Best' },
       { key: 'gamesPlayed', label: 'Games' }
     ];
@@ -2289,10 +3217,12 @@
     }).join('');
 
     var cardsHtml = rows.map(function (p, idx) {
+      var accPct = ((p.bidAccuracy || 0) * 100).toFixed(1) + '%';
       var highlight = '';
       if (sortKey === 'wins') highlight = p.wins + (p.wins === 1 ? ' win' : ' wins');
       else if (sortKey === 'winRate') highlight = (p.winRate * 100).toFixed(1) + '%';
       else if (sortKey === 'avgScore') highlight = p.avgScore.toFixed(1) + ' avg';
+      else if (sortKey === 'bidAccuracy') highlight = accPct + ' acc';
       else if (sortKey === 'highScore') highlight = p.highScore + ' best';
       else highlight = p.gamesPlayed + ' games';
 
@@ -2307,6 +3237,7 @@
             '<div class="lb-stats">' +
               '<span>' + p.wins + 'W / ' + p.gamesPlayed + 'G (' + (p.winRate * 100).toFixed(1) + '%)</span>' +
               '<span>Avg ' + p.avgScore.toFixed(1) + '</span>' +
+              '<span>Acc ' + accPct + '</span>' +
               '<span>High ' + p.highScore + '</span>' +
               '<span>Low ' + p.lowScore + '</span>' +
               '<span>Total ' + p.totalScore + '</span>' +
@@ -2332,6 +3263,12 @@
       if (known.indexOf(name) === -1) known.push(name);
     });
 
+    var maxAllowed = getMaxCardsForPlayers(ng.players.length);
+    var effectiveMax = Math.max(1, Math.min(maxAllowed, ng.maxCards || maxAllowed));
+    var spec = buildCardsSequence(effectiveMax, ng.direction);
+    var downLabel = effectiveMax === 1 ? '1' : (effectiveMax + '-1-' + effectiveMax);
+    var upLabel = effectiveMax === 1 ? '1' : ('1-' + effectiveMax + '-1');
+
     var poolHtml = known.map(function (name) {
       var selected = ng.players.indexOf(name) !== -1;
       return (
@@ -2344,24 +3281,25 @@
     var seatHtml = '';
     if (ng.players.length > 0) {
       seatHtml = ng.players.map(function (name, idx) {
-        var isDealer = idx === ng.firstDealerIndex;
+        var isLead = idx === 0;
+        var isDealer = ng.players.length >= 2 && idx === ng.players.length - 1;
+        var rowCls = 'seat-row' + (isLead ? ' is-lead' : (isDealer ? ' is-dealer' : ''));
         return (
-          '<div class="seat-row">' +
+          '<div class="' + rowCls + '">' +
             '<div class="seat-num">' + (idx + 1) + '</div>' +
             '<div class="seat-name">' + escapeHtml(name) + '</div>' +
-            '<button class="dealer-pill' + (isDealer ? ' active' : '') + '" data-action="set-first-dealer" data-idx="' + idx + '">' +
-              (isDealer ? '1st Dealer' : 'Deal') +
-            '</button>' +
+            (isLead ? '<span class="role-badge role-leads">Leads</span>' : '') +
+            (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
             '<button class="move-btn" data-action="move-player" data-idx="' + idx + '" data-dir="-1"' + (idx === 0 ? ' disabled' : '') + ' aria-label="Move up">↑</button>' +
             '<button class="move-btn" data-action="move-player" data-idx="' + idx + '" data-dir="1"' + (idx === ng.players.length - 1 ? ' disabled' : '') + ' aria-label="Move down">↓</button>' +
           '</div>'
         );
       }).join('');
     } else {
-      seatHtml = '<div style="font-size:13px;color:var(--muted);padding:6px 2px">Tap 3 to 5 players above to build your seating order.</div>';
+      seatHtml = '<div style="font-size:13px;color:var(--muted);padding:6px 2px">Tap 2 to 52 players above (or add guests) to build your seating order.</div>';
     }
 
-    var canStart = ng.players.length >= 3 && ng.players.length <= 5 && !ng.creating;
+    var canStart = ng.players.length >= MIN_PLAYERS && ng.players.length <= MAX_PLAYERS && !ng.creating;
 
     return (
       '<div class="content">' +
@@ -2371,26 +3309,58 @@
         '</div>' +
 
         '<div class="card">' +
-          '<span class="field-label">Players (' + ng.players.length + '/5 selected — min 3)</span>' +
+          '<span class="field-label">Players (' + ng.players.length + '/' + MAX_PLAYERS + ' selected — min ' + MIN_PLAYERS + ')</span>' +
           '<div class="player-pool">' + poolHtml + '</div>' +
           '<div class="add-player-row">' +
-            '<input id="guest-player-input" class="text-input" type="text" placeholder="Add guest player..." value="' + escapeHtml(ng.guestInput) + '">' +
+            '<input id="guest-player-input" class="text-input" type="text" placeholder="Add guest (or comma-separated)..." value="' + escapeHtml(ng.guestInput) + '">' +
             '<button class="add-player-btn" data-action="add-guest">+ Add</button>' +
           '</div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<span class="field-label">Seating Order &amp; First Dealer</span>' +
+          '<span class="field-label">Game Format &amp; Scoring</span>' +
+          '<div class="format-grid">' +
+            '<div>' +
+              '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Direction</div>' +
+              '<div class="seg-control">' +
+                '<button class="seg-btn' + (ng.direction !== 'up-down' ? ' active' : '') + '" data-action="set-format-dir" data-dir="down-up"' + (effectiveMax === 1 ? ' disabled' : '') + '>' + downLabel + '</button>' +
+                '<button class="seg-btn' + (ng.direction === 'up-down' ? ' active' : '') + '" data-action="set-format-dir" data-dir="up-down"' + (effectiveMax === 1 ? ' disabled' : '') + '>' + upLabel + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Max Cards (limit ' + maxAllowed + ')</div>' +
+              '<div class="stepper-row">' +
+                '<button class="stepper-btn" data-action="step-max-cards" data-delta="-1"' + (effectiveMax <= 1 ? ' disabled' : '') + '>−</button>' +
+                '<span class="stepper-val">' + effectiveMax + '</span>' +
+                '<button class="stepper-btn" data-action="step-max-cards" data-delta="1"' + (effectiveMax >= maxAllowed ? ' disabled' : '') + '>+</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div style="margin-top:10px">' +
+            '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Scoring System</div>' +
+            '<div class="seg-control">' +
+              '<button class="seg-btn' + (ng.scoringSystem !== 'Linear' ? ' active' : '') + '" data-action="set-scoring-system" data-val="Quadratic">Quadratic</button>' +
+              '<button class="seg-btn' + (ng.scoringSystem === 'Linear' ? ' active' : '') + '" data-action="set-scoring-system" data-val="Linear">Linear</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="format-summary">' +
+            '<span>Format: <strong>' + escapeHtml(spec.format) + '</strong> · ' + ng.scoringSystem + '</span>' +
+            '<span>' + spec.cards.length + (spec.cards.length === 1 ? ' round' : ' rounds') + (ng.players.length > 5 ? (' (52 ÷ ' + ng.players.length + ' = ' + maxAllowed + ' max)') : '') + '</span>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<span class="field-label">Seating Order (Top Leads Round 1)</span>' +
           '<div class="seat-list">' + seatHtml + '</div>' +
           '<p style="font-size:12px;color:var(--muted);margin:10px 2px 0">' +
-            'Order clockwise around the table — dealer rotates down the list each round.' +
+            'Order clockwise around the table — top player leads &amp; bids first in Round 1 (rotates down each round). Bottom player deals Round 1.' +
           '</p>' +
         '</div>' +
       '</div>' +
 
       '<div class="sticky-footer">' +
         '<button class="btn btn-primary" data-action="submit-new-game"' + (canStart ? '' : ' disabled') + '>' +
-          (ng.creating ? 'Creating game sheet...' : 'Start Game →') +
+          (ng.creating ? 'Creating game...' : ('Start Game (' + spec.format + ' · ' + spec.cards.length + (spec.cards.length === 1 ? ' rnd' : ' rnds') + ') →')) +
         '</button>' +
       '</div>'
     );
@@ -2433,8 +3403,9 @@
     var ri = state.currentRoundIndex;
     var r = game.rounds[ri];
     var cards = r.cards;
-    var dealerIdx = r.dealerIndex;
-    var order = getBiddingOrder(game.players.length, dealerIdx);
+    var leadIdx = r.leadIndex !== undefined ? r.leadIndex : ((r.dealerIndex + 1) % game.players.length);
+    var dealerIdx = getDealerIndexFromLead(game.players.length, leadIdx);
+    var order = getBiddingOrder(game.players.length, leadIdx);
     var bids = state.draftBids;
     var wons = state.draftWons;
 
@@ -2509,7 +3480,7 @@
         html.push(
           '<div style="display:flex;justify-content:flex-end;margin:-6px 2px -4px">' +
             '<button class="btn-ghost" data-action="open-dealer-picker" style="padding:2px 6px;min-height:28px;color:var(--green-800)">' +
-              'Change 1st dealer (' + escapeHtml(game.players[dealerIdx]) + ')' +
+              'Change 1st lead (' + escapeHtml(game.players[leadIdx]) + ')' +
             '</button>' +
           '</div>'
         );
@@ -2538,7 +3509,7 @@
         }
 
         html.push(
-          '<div class="player-input-card' + (isDealer ? ' is-dealer' : (hasVal ? ' is-complete' : '')) + '">' +
+          '<div class="player-input-card' + (isDealer ? ' is-dealer' : (isLeads ? ' is-lead' : (hasVal ? ' is-complete' : ''))) + '">' +
             '<div class="player-card-head">' +
               '<div class="player-card-left">' +
                 '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
@@ -2575,11 +3546,12 @@
       order.forEach(function (pIdx, pos) {
         var name = game.players[pIdx];
         var isDealer = pIdx === dealerIdx;
+        var isLeads = pos === 0;
         var bVal = bids[pIdx];
         var wVal = wons[pIdx];
         var hasBid = bVal !== null && bVal !== undefined;
         var hasWon = wVal !== null && wVal !== undefined;
-        var previewScore = (hasBid && hasWon) ? computeRoundScore(bVal, wVal, game.format) : null;
+        var previewScore = (hasBid && hasWon) ? computeRoundScore(bVal, wVal, game.scoringSystem || game.format) : null;
         var previewCls = 'preview-badge';
         var previewTxt = hasBid ? ('Bid ' + bVal) : 'No bid';
         if (previewScore !== null) {
@@ -2603,11 +3575,12 @@
         }
 
         html.push(
-          '<div class="player-input-card' + (isDealer ? ' is-dealer' : (hasWon ? ' is-complete' : '')) + '">' +
+          '<div class="player-input-card' + (isDealer ? ' is-dealer' : (isLeads ? ' is-lead' : (hasWon ? ' is-complete' : ''))) + '">' +
             '<div class="player-card-head">' +
               '<div class="player-card-left">' +
                 '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
                 (hasBid ? '<span class="pill pill-green">Bid ' + bVal + '</span>' : '<span class="pill pill-amber">No bid</span>') +
+                (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
                 (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
               '</div>' +
               '<span class="' + previewCls + '">' + escapeHtml(previewTxt) + '</span>' +
@@ -2766,7 +3739,7 @@
         '<div class="stat-box">' +
           '<div class="stat-box-title">' + escapeHtml(name) + ' · ' + game.totals.scores[pIdx] + '</div>' +
           '<div class="stat-box-sub">' +
-            'Made ' + made + '/' + played +
+            'Made ' + made + '/' + played + (played ? ' (' + ((made / played) * 100).toFixed(0) + '%)' : '') +
             (played ? ' · Best ' + formatSigned(best) + ' · Low ' + worst : '') +
             '<br>Bids ' + game.totals.bids[pIdx] + ' · Won ' + game.totals.wons[pIdx] +
           '</div>' +
@@ -2790,8 +3763,10 @@
       var cells = game.players.map(function (_, pIdx) {
         var b = r.bids[pIdx];
         var w = r.wons[pIdx];
+        var isLead = r.leadIndex === pIdx;
         var isDealer = r.dealerIndex === pIdx;
-        var dot = isDealer ? '<span class="dealer-dot" title="Dealer"></span>' : '';
+        var dot = (isLead ? '<span class="lead-dot" title="Leads"></span>' : '') +
+          (isDealer ? '<span class="dealer-dot" title="Dealer"></span>' : '');
         if (b === null && w === null) {
           return '<td><span class="cell-sub">—</span>' + dot + '</td>';
         }
@@ -2814,7 +3789,7 @@
       '<div class="card" style="padding:10px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px">' +
           '<span class="field-label" style="margin:0">Round-by-Round Scorecard</span>' +
-          '<span style="font-size:11px;color:var(--muted)">Tap row to edit · ● = dealer</span>' +
+          '<span style="font-size:11px;color:var(--muted)">Tap row to edit · <span class="lead-dot"></span> lead · <span class="dealer-dot"></span> dealer</span>' +
         '</div>' +
         '<div class="matrix-scroll">' +
           '<table class="matrix"><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
@@ -2893,7 +3868,7 @@
           '<div style="font-size:40px;line-height:1.1;margin-bottom:4px">🏆</div>' +
           '<div class="hero-eyebrow">Game Complete</div>' +
           '<h2 class="hero-title" style="font-size:26px;margin-bottom:4px">' + escapeHtml(game.winner) + '</h2>' +
-          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(game.dateStr) + ' · Saved to tab ' + escapeHtml(game.tabName) + '</div>' +
+          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(formatGameLabel(game)) + ' · ' + escapeHtml(game.format + ' · ' + normalizeScoringSystem(game.scoringSystem || game.format)) + ' · Saved to sheet</div>' +
         '</div>' +
         '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
           '<span class="field-label" style="margin-bottom:2px">Final Standings</span>' +
@@ -2939,10 +3914,11 @@
 
   function renderDealerPickerModal(game) {
     if (!state.dealerPickerOpen) return '';
+    var currentLead = game.firstLeadIndex !== undefined ? game.firstLeadIndex : ((game.firstDealerIndex + 1) % game.players.length);
     var opts = game.players.map(function (name, idx) {
-      var isCurrent = idx === game.firstDealerIndex;
+      var isCurrent = idx === currentLead;
       return (
-        '<button class="btn ' + (isCurrent ? 'btn-primary' : 'btn-secondary') + '" style="margin-bottom:8px" data-action="apply-first-dealer" data-idx="' + idx + '">' +
+        '<button class="btn ' + (isCurrent ? 'btn-primary' : 'btn-secondary') + '" style="margin-bottom:8px" data-action="apply-first-lead" data-idx="' + idx + '">' +
           (isCurrent ? '✓ ' : '') + escapeHtml(name) +
         '</button>'
       );
@@ -2952,10 +3928,282 @@
       '<div class="modal-backdrop" data-action="close-modals">' +
         '<div class="modal-sheet">' +
           '<div class="modal-head">' +
-            '<h3 class="modal-title">Select 1st Round Dealer</h3>' +
+            '<h3 class="modal-title">Select 1st Round Lead</h3>' +
             '<button class="move-btn" data-action="close-modals">✕</button>' +
           '</div>' +
+          '<p style="font-size:12px;color:var(--muted);margin:0 0 10px">This player leads &amp; bids first in Round 1. The player before them is the R1 Dealer.</p>' +
           opts +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderImportScreen() {
+    var imp = state.importFlow;
+    var known = (state.appData && state.appData.knownPlayers) ? state.appData.knownPlayers : [];
+
+    if (imp.step === 'prompt') {
+      var promptText = buildGeminiPrompt(known);
+      var hasRaw = String(imp.rawText || '').trim().length > 0;
+      return (
+        '<div class="content">' +
+          '<div class="card">' +
+            '<span class="field-label">1. Copy Prompt &amp; Scan in Gemini</span>' +
+            '<p style="font-size:13px;color:var(--muted);margin:0 0 12px">' +
+              'Copy this prompt, open Gemini on your phone, attach a photo of your paper score sheet + paste the prompt, then copy Gemini\'s JSON reply.' +
+            '</p>' +
+            '<div class="home-action-stack">' +
+              '<button class="btn btn-primary" data-action="copy-gemini-prompt">📋 Copy Prompt for Gemini</button>' +
+              '<a class="btn btn-secondary" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Open Gemini ↗</a>' +
+              '<button class="btn-ghost" data-action="toggle-prompt-preview">' +
+                (imp.promptExpanded ? 'Hide prompt ▲' : 'Show prompt ▾') +
+              '</button>' +
+            '</div>' +
+            (imp.promptExpanded ? '<pre class="prompt-box">' + escapeHtml(promptText) + '</pre>' : '') +
+          '</div>' +
+
+          '<div class="card">' +
+            '<label class="field-label" for="import-json-input">2. Paste Gemini\'s Reply</label>' +
+            '<textarea id="import-json-input" class="textarea-input" rows="7" placeholder="Paste Gemini\'s response here (JSON or full reply)…">' +
+              escapeHtml(imp.rawText) +
+            '</textarea>' +
+            (imp.parseError
+              ? '<div class="status-banner err" style="margin-top:10px"><span>' + escapeHtml(imp.parseError) + '</span></div>'
+              : '') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="sticky-footer">' +
+          '<button class="btn btn-primary" data-action="parse-import-json"' + (hasRaw ? '' : ' disabled') + '>' +
+            'Parse &amp; Review →' +
+          '</button>' +
+        '</div>'
+      );
+    }
+
+    // Step 2: Review & Edit
+    var draft = imp.draft;
+    var analysis = analyzeImportedGame(draft);
+    var game = analysis.game;
+    var warnings = analysis.warnings;
+
+    var bannerHtml = '';
+    if (warnings.length === 0) {
+      bannerHtml =
+        '<div class="status-banner ok">' +
+          '<span>✓ Ready to save · ' + game.completedRounds + '/' + game.totalRounds + ' rounds · No discrepancies</span>' +
+        '</div>';
+    } else {
+      bannerHtml =
+        '<div class="status-banner warn" style="flex-direction:column;align-items:flex-start">' +
+          '<span>⚠ ' + warnings.length + (warnings.length === 1 ? ' discrepancy' : ' discrepancies') + ' found (tap a round below to fix):</span>' +
+          '<ul class="import-warning-list">' +
+            warnings.map(function (w) { return '<li>' + escapeHtml(w.text) + '</li>'; }).join('') +
+          '</ul>' +
+        '</div>';
+    }
+
+    var impDealerIdx = getDealerIndexFromLead(draft.players.length, draft.firstLeadIndex);
+    var playerRows = draft.players.map(function (name, idx) {
+      var isLead = idx === draft.firstLeadIndex;
+      var isDealer = draft.players.length >= 2 && idx === impDealerIdx;
+      return (
+        '<div class="import-player-row">' +
+          '<div class="seat-num">' + (idx + 1) + '</div>' +
+          '<input class="text-input" type="text" data-import-player="' + idx + '" value="' + escapeHtml(name) + '" style="flex:1;min-height:40px">' +
+          (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
+          '<button class="dealer-pill' + (isLead ? ' active' : '') + '" data-action="import-set-lead" data-idx="' + idx + '">' +
+            (isLead ? '1st Lead' : 'Lead') +
+          '</button>' +
+        '</div>'
+      );
+    }).join('');
+
+    var warnRoundMap = {};
+    warnings.forEach(function (w) { warnRoundMap[w.roundIndex] = true; });
+
+    var thead = '<tr><th class="sticky-col">Rnd</th>' +
+      game.players.map(function (name) { return '<th>' + escapeHtml(name) + '</th>'; }).join('') +
+      '</tr>';
+    var totalRow = '<tr class="total-row"><td class="sticky-col">Tot</td>' +
+      game.totals.scores.map(function (sc) { return '<td>' + sc + '</td>'; }).join('') +
+      '</tr>';
+    var bodyRows = game.rounds.map(function (r, ri) {
+      var hasWarn = Boolean(warnRoundMap[ri]);
+      var cells = game.players.map(function (_, pIdx) {
+        var b = r.bids[pIdx];
+        var w = r.wons[pIdx];
+        var isLead = r.leadIndex === pIdx;
+        var isDealer = r.dealerIndex === pIdx;
+        var dot = (isLead ? '<span class="lead-dot" title="Leads"></span>' : '') +
+          (isDealer ? '<span class="dealer-dot" title="Dealer"></span>' : '');
+        if (b === null && w === null) {
+          return '<td><span class="cell-sub">—</span>' + dot + '</td>';
+        }
+        var cls = (b !== null && w !== null) ? (b === w ? 'cell-made' : 'cell-miss') : '';
+        var scTxt = (b !== null && w !== null) ? String(r.scores[pIdx]) : '…';
+        var sub = (b !== null ? b : '?') + '/' + (w !== null ? w : '?');
+        return '<td class="' + cls + '"><strong>' + scTxt + '</strong>' + dot + '<span class="cell-sub">' + sub + '</span></td>';
+      }).join('');
+      return (
+        '<tr class="clickable-row' + (hasWarn ? ' row-warn' : '') + '" data-action="import-edit-round" data-ri="' + ri + '">' +
+          '<td class="sticky-col">R' + (ri + 1) + '<span class="cell-sub">' + r.cards + 'c' + (hasWarn ? '!' : '') + '</span></td>' +
+          cells +
+        '</tr>'
+      );
+    }).join('');
+
+    var maxScore = Math.max.apply(null, game.totals.scores);
+    var rankedChips = game.players.map(function (name, idx) {
+      return { name: name, score: game.totals.scores[idx] };
+    }).sort(function (a, b) {
+      return b.score - a.score;
+    }).map(function (p) {
+      var isWin = p.name === game.winner;
+      return (
+        '<span class="score-chip' + (isWin ? ' is-winner' : '') + '">' +
+          escapeHtml(p.name) + ' <strong>' + p.score + '</strong>' +
+        '</span>'
+      );
+    }).join('');
+
+    var notesCard = '';
+    if (draft.notes && draft.notes.length > 0) {
+      notesCard =
+        '<div class="card">' +
+          '<span class="field-label">Gemini Notes</span>' +
+          '<div style="display:flex;flex-direction:column;gap:6px">' +
+            draft.notes.map(function (n) { return '<div class="note-item">' + escapeHtml(n) + '</div>'; }).join('') +
+          '</div>' +
+          '<label class="check-row">' +
+            '<input id="import-save-notes" type="checkbox"' + (imp.saveNotes ? ' checked' : '') + '>' +
+            '<span>Save these notes to the sheet</span>' +
+          '</label>' +
+        '</div>';
+    }
+
+    var dupCheck = {};
+    var hasPlayerErr = false;
+    for (var pi = 0; pi < draft.players.length; pi++) {
+      var nm = String(draft.players[pi] || '').trim();
+      if (!nm || dupCheck[nm]) { hasPlayerErr = true; break; }
+      dupCheck[nm] = true;
+    }
+
+    return (
+      '<div class="content">' +
+        bannerHtml +
+
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+            '<span class="field-label" style="margin:0">Computed Totals</span>' +
+            '<span class="pill pill-green">' + escapeHtml(game.winner !== 'N/A' ? ('👑 ' + game.winner + ' · ' + maxScore) : 'No scores yet') + '</span>' +
+          '</div>' +
+          '<div class="score-chips">' + rankedChips + '</div>' +
+        '</div>' +
+
+        '<div class="card">' +
+          '<label class="field-label" for="import-date-input">Game Date, Format &amp; Scoring</label>' +
+          '<input id="import-date-input" class="date-input" type="date" value="' + escapeHtml(draft.dateStr) + '" style="margin-bottom:10px">' +
+          '<div class="format-grid" style="margin-bottom:12px">' +
+            '<div>' +
+              '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Format</div>' +
+              '<div class="format-summary" style="margin-top:0;min-height:44px"><strong>' + escapeHtml(draft.format) + '</strong><span>' + game.totalRounds + ' rnds · ' + draft.players.length + 'P</span></div>' +
+            '</div>' +
+            '<div>' +
+              '<div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Scoring</div>' +
+              '<div class="seg-control">' +
+                '<button class="seg-btn' + (draft.scoringSystem !== 'Linear' ? ' active' : '') + '" data-action="import-set-scoring" data-val="Quadratic">Quad</button>' +
+                '<button class="seg-btn' + (draft.scoringSystem === 'Linear' ? ' active' : '') + '" data-action="import-set-scoring" data-val="Linear">Linear</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<span class="field-label">Players &amp; First Lead</span>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' + playerRows + '</div>' +
+          (hasPlayerErr
+            ? '<div class="status-banner err" style="margin-top:8px"><span>Each player needs a unique non-empty name.</span></div>'
+            : '') +
+        '</div>' +
+
+        '<div class="card" style="padding:10px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px">' +
+            '<span class="field-label" style="margin:0">Scorecard Preview</span>' +
+            '<span style="font-size:11px;color:var(--muted)">Tap any round to edit</span>' +
+          '</div>' +
+          '<div class="matrix-scroll">' +
+            '<table class="matrix"><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
+          '</div>' +
+        '</div>' +
+
+        notesCard +
+      '</div>' +
+
+      '<div class="sticky-footer">' +
+        '<button class="btn btn-primary" data-action="submit-import-game"' + (imp.saving || hasPlayerErr ? ' disabled' : '') + '>' +
+          (imp.saving ? 'Saving to sheet…' : 'Save Imported Game →') +
+        '</button>' +
+      '</div>'
+    );
+  }
+
+  function renderImportRoundModal() {
+    var imp = state.importFlow;
+    if (imp.editingRoundIndex === null || !imp.draft) return '';
+    var ri = imp.editingRoundIndex;
+    var r = imp.draft.rounds[ri];
+    var cards = r.cards;
+
+    var bidSum = 0;
+    var wonSum = 0;
+    var allBids = true;
+    var allWons = true;
+    for (var i = 0; i < imp.draft.players.length; i++) {
+      if (r.bids[i] === null) allBids = false;
+      else bidSum += r.bids[i];
+      if (r.wons[i] === null) allWons = false;
+      else wonSum += r.wons[i];
+    }
+
+    var statusCls = 'status-banner';
+    var statusTxt = 'Bids: ' + bidSum + ' · Won: ' + wonSum + ' / ' + cards;
+    if (allWons && wonSum !== cards) {
+      statusCls += ' err';
+      statusTxt = 'Won sums to ' + wonSum + ' (expected ' + cards + ')';
+    } else if (allBids && allWons && wonSum === cards) {
+      statusCls += ' ok';
+      statusTxt = '✓ All ' + cards + ' tricks accounted for';
+    }
+
+    var rowsHtml = imp.draft.players.map(function (name, pIdx) {
+      var bVal = r.bids[pIdx] === null ? '' : String(r.bids[pIdx]);
+      var wVal = r.wons[pIdx] === null ? '' : String(r.wons[pIdx]);
+      return (
+        '<div class="inline-edit-row">' +
+          '<div style="font-weight:800;font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis">' +
+            escapeHtml(name) +
+          '</div>' +
+          '<div class="inline-num-ctrl">' +
+            '<label>Bid</label>' +
+            '<input class="inline-num-input" type="number" inputmode="numeric" min="0" max="' + cards + '" placeholder="—" data-import-bid="' + pIdx + '" value="' + bVal + '">' +
+          '</div>' +
+          '<div class="inline-num-ctrl">' +
+            '<label>Won</label>' +
+            '<input class="inline-num-input" type="number" inputmode="numeric" min="0" max="' + cards + '" placeholder="—" data-import-won="' + pIdx + '" value="' + wVal + '">' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    return (
+      '<div class="modal-backdrop" data-action="close-modals">' +
+        '<div class="modal-sheet">' +
+          '<div class="modal-head">' +
+            '<h3 class="modal-title">Edit Round ' + (ri + 1) + ' (' + cards + (cards === 1 ? ' card)' : ' cards)') + '</h3>' +
+            '<button class="move-btn" data-action="close-modals">✕</button>' +
+          '</div>' +
+          '<div class="' + statusCls + '" style="margin-bottom:10px"><span>' + escapeHtml(statusTxt) + '</span></div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">' + rowsHtml + '</div>' +
+          '<button class="btn btn-primary" data-action="close-modals">Done</button>' +
         '</div>' +
       '</div>'
     );
@@ -2975,10 +4223,10 @@
             '<button class="move-btn" data-action="close-modals"' + (state.deleting ? ' disabled' : '') + '>✕</button>' +
           '</div>' +
           '<div style="font-size:14px;font-weight:700;margin-bottom:6px">' +
-            'Tab ' + escapeHtml(target.tabName) + ' · ' + target.completedRounds + '/' + target.totalRounds + ' rounds' + escapeHtml(playerLine) +
+            'Game ' + escapeHtml(target.tabName) + ' · ' + target.completedRounds + '/' + target.totalRounds + ' rounds' + escapeHtml(playerLine) +
           '</div>' +
           '<div style="font-size:13px;color:var(--muted);margin-bottom:16px">' +
-            'This permanently removes the game tab and its row from Summary.' +
+            'This permanently removes the game from Games, Scores, and Summary.' +
           '</div>' +
           '<div style="display:flex;flex-direction:column;gap:8px">' +
             '<button class="btn btn-danger" data-action="confirm-delete-game"' + (state.deleting ? ' disabled' : '') + '>' +
@@ -3012,7 +4260,7 @@
     if (!root) return;
 
     var showNav = state.view === 'home' || state.view === 'leaderboard';
-    var hasFooter = state.view === 'newGame' || (state.view === 'game' && state.gameSubView === 'round');
+    var hasFooter = state.view === 'newGame' || state.view === 'import' || (state.view === 'game' && state.gameSubView === 'round');
     root.className = 'app-shell' + (!showNav && hasFooter ? ' no-nav' : '');
 
     var banner = '';
@@ -3040,6 +4288,8 @@
       body = renderLeaderboard();
     } else if (state.view === 'newGame') {
       body = renderNewGame();
+    } else if (state.view === 'import') {
+      body = renderImportScreen();
     } else if (state.view === 'complete' && state.currentGame) {
       body = renderComplete(state.currentGame);
     } else if (state.view === 'game' && state.currentGame) {
@@ -3054,6 +4304,7 @@
       modals += renderDealerPickerModal(state.currentGame);
     }
     modals += renderDeleteConfirmModal();
+    modals += renderImportRoundModal();
 
     var toast = state.toastMsg ? '<div class="toast">' + escapeHtml(state.toastMsg) + '</div>' : '';
 
@@ -3079,6 +4330,98 @@
       render();
     } else if (action === 'go-new-game') {
       startNewGameScreen();
+    } else if (action === 'go-import') {
+      state.view = 'import';
+      state.importFlow.step = 'prompt';
+      state.importFlow.parseError = null;
+      state.importFlow.editingRoundIndex = null;
+      window.scrollTo(0, 0);
+      render();
+    } else if (action === 'import-back-to-prompt') {
+      state.importFlow.step = 'prompt';
+      state.importFlow.editingRoundIndex = null;
+      window.scrollTo(0, 0);
+      render();
+    } else if (action === 'toggle-prompt-preview') {
+      state.importFlow.promptExpanded = !state.importFlow.promptExpanded;
+      render();
+    } else if (action === 'copy-gemini-prompt') {
+      var knownList = (state.appData && state.appData.knownPlayers) ? state.appData.knownPlayers : [];
+      copyTextToClipboard(buildGeminiPrompt(knownList))
+        .then(function () {
+          showToast('Prompt copied — paste into Gemini with your photo');
+        })
+        .catch(function () {
+          state.importFlow.promptExpanded = true;
+          showToast('Tap "Show prompt" to copy manually');
+        });
+    } else if (action === 'parse-import-json') {
+      var knownForParse = (state.appData && state.appData.knownPlayers) ? state.appData.knownPlayers : [];
+      try {
+        var parsedDraft = parseImportedGameJson(state.importFlow.rawText, knownForParse);
+        state.importFlow.draft = parsedDraft;
+        state.importFlow.parseError = null;
+        state.importFlow.saveNotes = true;
+        state.importFlow.editingRoundIndex = null;
+        state.importFlow.step = 'review';
+        window.scrollTo(0, 0);
+        render();
+      } catch (err) {
+        state.importFlow.parseError = err.message;
+        render();
+      }
+    } else if (action === 'import-set-lead' || action === 'import-set-dealer') {
+      if (state.importFlow.draft) {
+        var newImpLead = Number(target.getAttribute('data-idx'));
+        state.importFlow.draft.firstLeadIndex = newImpLead;
+        state.importFlow.draft.firstDealerIndex = getDealerIndexFromLead(state.importFlow.draft.players.length, newImpLead);
+        render();
+      }
+    } else if (action === 'import-set-scoring') {
+      if (state.importFlow.draft) {
+        state.importFlow.draft.scoringSystem = target.getAttribute('data-val') === 'Linear' ? 'Linear' : 'Quadratic';
+        render();
+      }
+    } else if (action === 'import-edit-round') {
+      state.importFlow.editingRoundIndex = Number(target.getAttribute('data-ri'));
+      render();
+    } else if (action === 'submit-import-game') {
+      var impDraft = state.importFlow.draft;
+      if (!impDraft || state.importFlow.saving) return;
+      state.importFlow.saving = true;
+      render();
+      var payloadNotes = state.importFlow.saveNotes ? impDraft.notes.slice() : [];
+      Api.call('importGame', {
+        dateStr: impDraft.dateStr,
+        format: impDraft.format,
+        scoringSystem: impDraft.scoringSystem,
+        players: impDraft.players.map(function (p) { return String(p || '').trim(); }),
+        firstLeadIndex: impDraft.firstLeadIndex,
+        rounds: impDraft.rounds,
+        notes: payloadNotes
+      })
+        .then(function (res) {
+          state.importFlow.saving = false;
+          state.importFlow.draft = null;
+          state.importFlow.rawText = '';
+          state.importFlow.step = 'prompt';
+          state.importFlow.editingRoundIndex = null;
+          if (res.appData) state.appData = res.appData;
+          state.currentGame = res.game;
+          state.view = 'game';
+          state.gameSubView = 'scorecard';
+          state.syncStatus = 'saved';
+          state.lastFailedPayload = null;
+          selectRound(res.game.inProgress ? res.game.nextRoundIndex : 0);
+          showToast('Imported game ' + (res.gameId || res.tabName));
+          window.scrollTo(0, 0);
+          render();
+        })
+        .catch(function (err) {
+          state.importFlow.saving = false;
+          showToast('Import failed: ' + err.message);
+          render();
+        });
     } else if (action === 'retry-load') {
       refreshAppData();
     } else if (action === 'reset-demo') {
@@ -3095,34 +4438,68 @@
     } else if (action === 'toggle-player') {
       var name = target.getAttribute('data-name');
       var idx = state.newGame.players.indexOf(name);
+      var prevMaxAllowed = getMaxCardsForPlayers(state.newGame.players.length);
       if (idx !== -1) {
         state.newGame.players.splice(idx, 1);
-        if (state.newGame.firstDealerIndex >= state.newGame.players.length) {
-          state.newGame.firstDealerIndex = Math.max(0, state.newGame.players.length - 1);
+        state.newGame.firstLeadIndex = 0;
+        var raisedMax = getMaxCardsForPlayers(state.newGame.players.length);
+        if (state.newGame.maxCards === prevMaxAllowed && raisedMax > state.newGame.maxCards) {
+          state.newGame.maxCards = raisedMax;
         }
-      } else if (state.newGame.players.length < 5) {
+      } else if (state.newGame.players.length < MAX_PLAYERS) {
         state.newGame.players.push(name);
+        var nextMax = getMaxCardsForPlayers(state.newGame.players.length);
+        if (state.newGame.maxCards > nextMax) {
+          state.newGame.maxCards = nextMax;
+          showToast('Max cards adjusted to ' + nextMax + ' for ' + state.newGame.players.length + ' players');
+        }
       } else {
-        showToast('Maximum 5 players');
+        showToast('Maximum ' + MAX_PLAYERS + ' players');
       }
       render();
     } else if (action === 'add-guest') {
       var inp = document.getElementById('guest-player-input');
-      var guest = inp ? inp.value.trim() : '';
-      if (!guest) return;
-      if (state.newGame.players.indexOf(guest) !== -1) {
-        showToast(guest + ' is already selected');
-        return;
+      var rawGuest = inp ? inp.value : '';
+      var parts = rawGuest.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!parts.length) return;
+      var added = 0;
+      var skipped = 0;
+      var hitCap = false;
+      for (var gi = 0; gi < parts.length; gi++) {
+        var gName = parts[gi];
+        if (state.newGame.players.indexOf(gName) !== -1) {
+          skipped += 1;
+          continue;
+        }
+        if (state.newGame.players.length >= MAX_PLAYERS) {
+          hitCap = true;
+          break;
+        }
+        state.newGame.players.push(gName);
+        added += 1;
       }
-      if (state.newGame.players.length >= 5) {
-        showToast('Maximum 5 players');
-        return;
+      var maxAfterAdd = getMaxCardsForPlayers(state.newGame.players.length);
+      if (state.newGame.maxCards > maxAfterAdd) {
+        state.newGame.maxCards = maxAfterAdd;
       }
-      state.newGame.players.push(guest);
       state.newGame.guestInput = '';
+      if (hitCap) showToast('Maximum ' + MAX_PLAYERS + ' players reached');
+      else if (added === 0 && skipped > 0) showToast('Already selected');
+      else if (added > 1) showToast('Added ' + added + ' players');
       render();
-    } else if (action === 'set-first-dealer') {
-      state.newGame.firstDealerIndex = Number(target.getAttribute('data-idx'));
+    } else if (action === 'set-format-dir') {
+      state.newGame.direction = target.getAttribute('data-dir') === 'up-down' ? 'up-down' : 'down-up';
+      render();
+    } else if (action === 'step-max-cards') {
+      var delta = Number(target.getAttribute('data-delta') || 0);
+      var maxCap = getMaxCardsForPlayers(state.newGame.players.length);
+      state.newGame.maxCards = Math.max(1, Math.min(maxCap, (state.newGame.maxCards || maxCap) + delta));
+      render();
+    } else if (action === 'set-scoring-system') {
+      state.newGame.scoringSystem = target.getAttribute('data-val') === 'Linear' ? 'Linear' : 'Quadratic';
+      render();
+    } else if (action === 'set-first-lead' || action === 'set-first-dealer') {
+      state.newGame.firstLeadIndex = Number(target.getAttribute('data-idx'));
       render();
     } else if (action === 'move-player') {
       var mIdx = Number(target.getAttribute('data-idx'));
@@ -3133,8 +4510,7 @@
       var tmp = arr[mIdx];
       arr[mIdx] = arr[targetIdx];
       arr[targetIdx] = tmp;
-      if (state.newGame.firstDealerIndex === mIdx) state.newGame.firstDealerIndex = targetIdx;
-      else if (state.newGame.firstDealerIndex === targetIdx) state.newGame.firstDealerIndex = mIdx;
+      state.newGame.firstLeadIndex = 0;
       render();
     } else if (action === 'submit-new-game') {
       submitNewGame();
@@ -3215,6 +4591,7 @@
       state.roundPickerOpen = false;
       state.dealerPickerOpen = false;
       state.deleteTarget = null;
+      state.importFlow.editingRoundIndex = null;
       render();
     } else if (action === 'prompt-delete-game') {
       var delTab = target.getAttribute('data-tab');
@@ -3286,18 +4663,19 @@
       selectRound(Number(target.getAttribute('data-ri')));
       window.scrollTo(0, 0);
       render();
-    } else if (action === 'apply-first-dealer') {
+    } else if (action === 'apply-first-lead' || action === 'apply-first-dealer') {
       var newIdx = Number(target.getAttribute('data-idx'));
       state.dealerPickerOpen = false;
-      Api.call('updateFirstDealer', {
+      Api.call('updateFirstLead', {
+        gameId: state.currentGame.gameId || state.currentGame.tabName,
         tabName: state.currentGame.tabName,
-        firstDealerIndex: newIdx
+        firstLeadIndex: newIdx
       }).then(function (res) {
         state.currentGame = res.game;
-        showToast('1st dealer updated to ' + res.game.players[newIdx]);
+        showToast('1st lead updated to ' + res.game.players[newIdx]);
         render();
       }).catch(function (err) {
-        showToast('Could not update dealer: ' + err.message);
+        showToast('Could not update lead: ' + err.message);
       });
     } else if (action === 'edit-round') {
       state.gameSubView = 'round';
@@ -3333,6 +4711,30 @@
       state.newGame.guestInput = e.target.value;
     } else if (e.target.id === 'note-input') {
       state.noteInput = e.target.value;
+    } else if (e.target.id === 'import-json-input') {
+      state.importFlow.rawText = e.target.value;
+      state.importFlow.parseError = null;
+      var parseBtn = document.querySelector('[data-action="parse-import-json"]');
+      if (parseBtn) parseBtn.disabled = !String(e.target.value || '').trim();
+    } else if (e.target.id === 'import-date-input' && state.importFlow.draft) {
+      state.importFlow.draft.dateStr = e.target.value;
+    } else if (e.target.hasAttribute('data-import-player') && state.importFlow.draft) {
+      var pIdx = Number(e.target.getAttribute('data-import-player'));
+      state.importFlow.draft.players[pIdx] = e.target.value;
+    } else if (e.target.hasAttribute('data-import-bid') && state.importFlow.draft && state.importFlow.editingRoundIndex !== null) {
+      var bIdx = Number(e.target.getAttribute('data-import-bid'));
+      state.importFlow.draft.rounds[state.importFlow.editingRoundIndex].bids[bIdx] = toNullableInt(e.target.value);
+    } else if (e.target.hasAttribute('data-import-won') && state.importFlow.draft && state.importFlow.editingRoundIndex !== null) {
+      var wIdx = Number(e.target.getAttribute('data-import-won'));
+      state.importFlow.draft.rounds[state.importFlow.editingRoundIndex].wons[wIdx] = toNullableInt(e.target.value);
+    }
+  });
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'import-save-notes') {
+      state.importFlow.saveNotes = Boolean(e.target.checked);
+    } else if (e.target.hasAttribute('data-import-player') || e.target.hasAttribute('data-import-bid') || e.target.hasAttribute('data-import-won')) {
+      render();
     }
   });
 

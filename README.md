@@ -1,67 +1,63 @@
 # Tens (Contract Whist) — Mobile Scorekeeper
 
-A mobile-first **Google Apps Script Web App** backed directly by your existing Tens Google Sheet (`Summary`, `Template`, and per-game `YYYYMMDD` tabs).
+A mobile-first **Google Apps Script Web App** backed directly by your normalized 3-sheet Tens Google Sheet (`Summary`, `Games`, `Scores`).
 
 No external hosting, servers, or Google Cloud OAuth setup required — it runs inside your Google Sheet and works cleanly on your phone.
 
 ## Features
 
-- **100% compatible with your existing sheet**:
-  - Duplicates `Template` into a new `YYYYMMDD` tab (auto-appending `-2`, `-3`, ... for multiple games on the same day).
-  - Supports 3–5 players (adapts `B3` Winner formula and dealer rotation wrap automatically when playing with 3 or 4 players).
-  - Registers new games at the top of `Summary` (Row 6) with exact `INDIRECT` / `DATE` / `MAX` formulas, preserves alternating row colors, and rewrites all Career Leaderboard formula ranges.
-  - Automatically adds brand-new guest players (including Unicode/CJK names like `思斯`) to both `Summary` Game Log columns and the Career Leaderboard.
-  - Only ever writes to **Bid** and **Won** cells — never overwrites your Score, Dealer, or Check formulas.
+- **Normalized 3-sheet backend (`Summary`, `Games`, `Scores`)**:
+  - `Games` stores game metadata (`game_id | date | scoring_system | format | player_count | rounds | notes`) with newest games at Row 2.
+  - `Scores` stores one row per player per round (`game_id | round_index | cards | player | bid | won | lead | score`), using an open-ended `ARRAYFORMULA` in `Scores!H1` that automatically computes Quadratic and Linear scores.
+  - `Summary` reconciles Game Log (`B6:...`) and Career Leaderboard (`B..J`, including **Bid Accuracy %**) dynamically whenever games are created, imported, or deleted.
+  - Automatically adds brand-new guest players (including Unicode/CJK names like `思斯`) to `Summary` Game Log columns and the Career Leaderboard.
+  - Only ever writes to **Bid** (`E`) and **Won** (`F`) cells during play — never overwrites the `Scores!H` score formula.
+- **2 to 52 Players & Dynamic Round Scaling**:
+  - Automatically caps max cards per round to `min(10, floor(52 / playerCount))`:
+    - 2–5P → up to 10 cards (19 rounds)
+    - 6P → 8 cards (15 rounds)
+    - 7P → 7 cards (13 rounds)
+    - 8P → 6 cards (11 rounds)
+    - 9–10P → 5 cards (9 rounds)
+    - 11–13P → 4 cards (7 rounds)
+    - 14–17P → 3 cards (5 rounds)
+    - 18–26P → 2 cards (3 rounds)
+    - 27–52P → 1 card (1 round, format `1`)
+  - Choose direction (`M-1-M` or `1-M-1`), max cards stepper, and scoring system (`Quadratic` or `Linear`) right in New Game Setup.
 - **Fast, thumb-friendly phone UX**:
   - Zero keyboard popups for score entry — big number-pad buttons (`0..cards`).
-  - Guided **1. Bidding → 2. Tricks Won** flow in clockwise bidding order (`LEADS` → `DEALER`).
-  - Live **Dealer Hook** enforcement (disables the forbidden bid on rounds 2–10; properly exempt on the 1-card round).
+  - Guided **1. Bidding → 2. Tricks Won** flow starting at `LEADS` and ending at `DEALER` (last bidder).
+  - Live **Dealer Hook** enforcement (disables the forbidden bid on rounds 2+; properly exempt on 1-card rounds).
   - Bid-target highlight dot + 1-tap auto-fill for the last player's tricks won + instant score previews.
-  - Inline SVG cumulative score chart, full 19-round scorecard matrix, per-player stats, and game notes.
+  - Career Leaderboard with **Bid Accuracy %** sorting alongside Wins, Win %, Avg Score, Best, and Games.
+  - Inline SVG cumulative score chart (12-color palette), scrollable round-by-round scorecard matrix, per-player accuracy stats, and game notes.
   - Offline/flaky-network draft protection via `localStorage` with a `Saved / Saving… / Unsaved · Retry` indicator.
-  - Delete unfinished games (with confirmation) to cleanly remove both the tab and its `Summary` row; completed games are protected from deletion.
+  - Delete unfinished games (with confirmation) to cleanly remove rows from `Scores`, `Games`, and `Summary`; completed games are protected from deletion.
+  - **Import Paper Sheet (via Gemini Web App)**: zero-API-key workflow supporting 2–52 players, variable formats (`10-1-10`, `1-7-1`, etc.), and `Quadratic` / `Linear` scoring.
 
 ## Setup (5 Minutes)
 
-1. Open your **Tens Scores** Google Sheet in a browser.
+1. Open your **Tens Scores** Google Sheet (with tabs `Summary`, `Games`, and `Scores`) in a browser.
 2. Click **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` with [apps-script/Code.gs](apps-script/Code.gs).
-4. Click **+ → HTML**, name the file `Index` (so it becomes `Index.html`), and paste the contents of [apps-script/Index.html](apps-script/Index.html).
+4. Replace the contents of `Index.html` with [apps-script/Index.html](apps-script/Index.html) (or create **+ → HTML** named `Index`).
 5. *(Optional)* In **Project Settings**, check **Show "appsscript.json" manifest file in editor** and set its contents from [apps-script/appsscript.json](apps-script/appsscript.json) (sets timezone to `Europe/London` and V8 runtime).
-6. Click **Deploy → New deployment**:
+6. Click **Deploy → New deployment** (or **Manage deployments → Edit → New version** when updating an existing deployment):
    - Type: **Web app**
    - Execute as: **Me**
    - Who has access: **Only myself**
-7. Click **Deploy**, authorize the script when prompted (*Review permissions → Advanced → Go to ... (unsafe)* — standard for your own private script), and copy the **Web app URL**.
-
-### Add to Your Phone's Home Screen
-
-- **iPhone (Safari):** Open the Web app URL → tap **Share** → **Add to Home Screen**.
-- **Android (Chrome):** Open the Web app URL → tap **⋮** → **Add to Home screen**.
-
-> **Tip for multiple Google accounts on iOS:** If Google Apps Script redirects with a permissions error when signed into multiple accounts, open the URL in a dedicated Safari profile where your sheet-owning account is the primary Google login (or set `Who has access` only to yourself inside that profile).
-
-### Optional `clasp` Workflow
-
-If you prefer pushing updates from the command line instead of copy-pasting:
-
-```bash
-npm install -g @google/clasp
-clasp login
-clasp create --parentId <YOUR_SHEET_ID> --rootDir apps-script
-clasp push
-```
+7. Authorize if prompted, then open the **Web app URL** on your phone and add it to your Home Screen.
 
 ## Local Preview & Testing
 
-Open a local preview (automatically runs a `localStorage`-backed mock preloaded with your 6 historical games — this preview banner never renders inside Google Apps Script):
+Run a local preview (automatically runs a `localStorage`-backed mock preloaded with all 11 historical games from your export):
 
 ```bash
 python3 -m http.server 8080 --directory apps-script
 # then open http://localhost:8080/Index.html
 ```
 
-Run the automated test suite (verifies every cell of `20261225`, totals for all 6 historical games, Dealer Hook exemption, `Index.html` JS syntax, and `Code.gs` `Summary`/`Template` integration via an in-memory mock):
+Run the automated test suite (verifies `20261226` 7P `1-7-1`, `20261225`, all 11 seeded games & Bid Accuracy %, 2–52 player round scaling, `Code.gs` 3-sheet CRUD & `Err:539` resilience, Dealer Hook exemption, and Gemini import parsing):
 
 ```bash
 npm test

@@ -1,0 +1,502 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const backend = require('../apps-script/Code.gs');
+
+// ---------------------------------------------------------------------------
+// In-memory Google Sheets mock matching the append-only 3-sheet workbook
+// ---------------------------------------------------------------------------
+
+class MockRange {
+  constructor(sheet, row, col, numRows = 1, numCols = 1) {
+    this.sheet = sheet;
+    this.row = row;
+    this.col = col;
+    this.numRows = numRows;
+    this.numCols = numCols;
+  }
+
+  _ensure(r, c) {
+    while (this.sheet.grid.length < r) this.sheet.grid.push([]);
+    const rowArr = this.sheet.grid[r - 1];
+    while (rowArr.length < c) {
+      rowArr.push({ value: '', formula: '', bg: '#FFFFFF', fg: '#000000', weight: 'normal', numFmt: '', align: '' });
+    }
+    return rowArr[c - 1];
+  }
+
+  getValue() { return this._ensure(this.row, this.col).value; }
+  getValues() {
+    const out = [];
+    for (let r = 0; r < this.numRows; r++) {
+      const row = [];
+      for (let c = 0; c < this.numCols; c++) row.push(this._ensure(this.row + r, this.col + c).value);
+      out.push(row);
+    }
+    return out;
+  }
+  getFormula() { return this._ensure(this.row, this.col).formula; }
+  getFormulas() {
+    const out = [];
+    for (let r = 0; r < this.numRows; r++) {
+      const row = [];
+      for (let c = 0; c < this.numCols; c++) row.push(this._ensure(this.row + r, this.col + c).formula);
+      out.push(row);
+    }
+    return out;
+  }
+  setValue(v) {
+    const cell = this._ensure(this.row, this.col);
+    cell.value = v;
+    cell.formula = '';
+    return this;
+  }
+  setValues(vals) {
+    for (let r = 0; r < vals.length; r++) {
+      for (let c = 0; c < vals[r].length; c++) {
+        const cell = this._ensure(this.row + r, this.col + c);
+        cell.value = vals[r][c];
+        cell.formula = '';
+      }
+    }
+    return this;
+  }
+  setFormula(f) {
+    const cell = this._ensure(this.row, this.col);
+    cell.formula = f;
+    cell.value = f;
+    return this;
+  }
+  setFormulas(fsArr) {
+    for (let r = 0; r < fsArr.length; r++) {
+      for (let c = 0; c < fsArr[r].length; c++) {
+        const cell = this._ensure(this.row + r, this.col + c);
+        cell.formula = fsArr[r][c];
+        cell.value = fsArr[r][c];
+      }
+    }
+    return this;
+  }
+  setBackground(bg) {
+    for (let r = 0; r < this.numRows; r++) {
+      for (let c = 0; c < this.numCols; c++) this._ensure(this.row + r, this.col + c).bg = bg;
+    }
+    return this;
+  }
+  getBackground() { return this._ensure(this.row, this.col).bg; }
+  setFontColor(fg) {
+    for (let r = 0; r < this.numRows; r++) {
+      for (let c = 0; c < this.numCols; c++) this._ensure(this.row + r, this.col + c).fg = fg;
+    }
+    return this;
+  }
+  setFontWeight(w) {
+    for (let r = 0; r < this.numRows; r++) {
+      for (let c = 0; c < this.numCols; c++) this._ensure(this.row + r, this.col + c).weight = w;
+    }
+    return this;
+  }
+  getFontWeight() { return this._ensure(this.row, this.col).weight; }
+  setNumberFormat(fmt) {
+    for (let r = 0; r < this.numRows; r++) {
+      for (let c = 0; c < this.numCols; c++) this._ensure(this.row + r, this.col + c).numFmt = fmt;
+    }
+    return this;
+  }
+  getNumberFormat() { return this._ensure(this.row, this.col).numFmt; }
+  setHorizontalAlignment(a) {
+    for (let r = 0; r < this.numRows; r++) {
+      for (let c = 0; c < this.numCols; c++) this._ensure(this.row + r, this.col + c).align = a;
+    }
+    return this;
+  }
+  merge() {
+    this.sheet.merges.push({ row: this.row, startCol: this.col, endCol: this.col + this.numCols - 1 });
+    return this;
+  }
+  breakApart() {
+    this.sheet.merges = this.sheet.merges.filter(
+      (m) => !(m.row === this.row && m.startCol >= this.col && m.startCol <= this.col + this.numCols - 1)
+    );
+    return this;
+  }
+}
+
+class MockSheet {
+  constructor(name) {
+    this.name = name;
+    this.grid = [];
+    this.merges = [];
+  }
+  getName() { return this.name; }
+  getLastRow() {
+    let max = 0;
+    for (let r = 0; r < this.grid.length; r++) {
+      if (this.grid[r] && this.grid[r].some((c) => c && (c.value !== '' || c.formula !== ''))) max = r + 1;
+    }
+    return max;
+  }
+  getLastColumn() {
+    let max = 0;
+    for (let r = 0; r < this.grid.length; r++) {
+      const row = this.grid[r] || [];
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] && (row[c].value !== '' || row[c].formula !== '') && c + 1 > max) max = c + 1;
+      }
+    }
+    return max;
+  }
+  getRange(row, col, numRows = 1, numCols = 1) { return new MockRange(this, row, col, numRows, numCols); }
+  _inherit(rowIndex) {
+    const ref = this.grid[rowIndex - 2] || [];
+    return ref.map((c) => ({ value: '', formula: '', bg: c.bg, fg: c.fg, weight: c.weight, numFmt: c.numFmt, align: c.align }));
+  }
+  insertRowBefore(rowIndex) { this.grid.splice(rowIndex - 1, 0, this._inherit(rowIndex)); }
+  insertRowsBefore(rowIndex, count) {
+    const rows = Array.from({ length: count }, () => this._inherit(rowIndex));
+    this.grid.splice(rowIndex - 1, 0, ...rows);
+  }
+  insertRowAfter(rowIndex) { this.grid.splice(rowIndex, 0, this._inherit(rowIndex + 1)); }
+  deleteRow(rowIndex) { this.grid.splice(rowIndex - 1, 1); }
+  deleteRows(rowIndex, count) { this.grid.splice(rowIndex - 1, count); }
+}
+
+class MockSpreadsheet {
+  constructor(name = 'Tens Workbook') {
+    this.name = name;
+    this.sheets = [];
+  }
+  getName() { return this.name; }
+  getSheets() { return this.sheets.slice(); }
+  getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
+  addSheet(name) {
+    const s = new MockSheet(name);
+    this.sheets.push(s);
+    return s;
+  }
+}
+
+const FULL_COL_H1 =
+  '=ARRAYFORMULA(IF(ROW(A:A)=1, "score", IF((A:A="")+(E:E="")+(F:F=""), "", ' +
+  'IF(VLOOKUP(TO_TEXT(A:A), {ARRAYFORMULA(TO_TEXT(Games!A:A)), Games!C:C}, 2, FALSE)="Linear", ' +
+  'IF(E:E=F:F, 10+E:E, F:F), ' +
+  'IF(E:E=F:F, 10+E:E^2, F:F-(F:F-E:E)^2)))))';
+
+function createWorkbook({ includeSummary = true, h1Formula = FULL_COL_H1 } = {}) {
+  const ss = new MockSpreadsheet('Tens Scores');
+  if (includeSummary) {
+    const summary = ss.addSheet('Summary');
+    summary.getRange(2, 2).setValue('Tens (Contract Whist) — Career Summary').setBackground('#316A41');
+    summary.getRange(2, 2, 1, 18).merge();
+    summary.getRange(4, 2).setValue('Player Career Leaderboard').setBackground('#D1E7D3');
+    summary.getRange(4, 2, 1, 9).merge();
+    ['Player', 'Games Played', 'Wins', 'Win Rate', 'Average Score', 'Highest Score', 'Lowest Score', 'Total Score', 'Bid Accuracy %']
+      .forEach((h, i) => summary.getRange(5, 2 + i).setValue(h).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold'));
+    ['Jeremy', '思斯', 'Oliver', 'Hilary', 'Michael', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Luke', 'Katya']
+      .forEach((p, idx) => summary.getRange(6 + idx, 2).setValue(p));
+    summary.getRange(19, 2).setValue('Game Log').setBackground('#D1E7D3');
+    summary.getRange(19, 2, 1, 18).merge();
+    ['Date', 'Game ID', 'Format', 'Scoring', 'Status', 'Winner', 'Winning Score',
+      'Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Katya', 'Luke']
+      .forEach((h, i) => summary.getRange(20, 2 + i).setValue(h).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold'));
+    for (let r = 21; r <= 30; r++) {
+      summary.getRange(r, 7).setFormula(`=IF(C${r}="", "", "N/A")`);
+      summary.getRange(r, 8).setFormula(`=IF(C${r}="", "", 0)`);
+    }
+  }
+
+  const games = ss.addSheet('Games');
+  games.getRange(1, 1, 1, 7)
+    .setValues([['game_id', 'date', 'scoring_system', 'format', 'player_count', 'rounds', 'notes']])
+    .setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
+
+  const scores = ss.addSheet('Scores');
+  scores.getRange(1, 1, 1, 7)
+    .setValues([['game_id', 'round_index', 'cards', 'player', 'bid', 'won', 'lead']])
+    .setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
+  if (h1Formula !== null) {
+    scores.getRange(1, 8).setFormula(h1Formula);
+  }
+
+  globalThis.SpreadsheetApp = { getActiveSpreadsheet: () => ss, flush: () => {} };
+  globalThis.LockService = { getDocumentLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) };
+  return { ss, summary: ss.getSheetByName('Summary'), games, scores };
+}
+
+function seedCompletedGame(games, scores, gameId, dateStr, players, rounds, scoring = 'Quadratic', format = '1-2-1', firstLead = 0) {
+  const gRow = Math.max(2, games.getLastRow() + 1);
+  games.getRange(gRow, 1, 1, 7).setValues([[gameId, dateStr, scoring, format, players.length, rounds.length, '']]);
+  games.getRange(gRow, 1).setNumberFormat('@');
+  const sRows = [];
+  rounds.forEach((r, ri) => {
+    players.forEach((p, pi) => {
+      sRows.push([gameId, ri + 1, r.cards, p, r.bids[pi], r.wons[pi], pi === ((firstLead + ri) % players.length) ? 1 : 0, '']);
+    });
+  });
+  const sRow = Math.max(2, scores.getLastRow() + 1);
+  scores.getRange(sRow, 1, sRows.length, 8).setValues(sRows);
+  scores.getRange(sRow, 1, sRows.length, 1).setNumberFormat('@');
+}
+
+// ---------------------------------------------------------------------------
+// SS-01..SS-06: Append-Only Schema & Scores!H1 Formula Safety
+// ---------------------------------------------------------------------------
+
+test('SS-01..SS-06: sequential creates append at bottom, format @, plain styles & preserve H1', () => {
+  const { summary, games, scores } = createWorkbook();
+  const snapSummary = (s) => {
+    const out = [];
+    for (let r = 0; r < s.grid.length; r++) {
+      const row = s.grid[r] || [];
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] && (row[c].value !== '' || row[c].formula !== '')) {
+          out.push(`${r + 1},${c + 1}:${row[c].value}|${row[c].formula}`);
+        }
+      }
+    }
+    return JSON.stringify({ cells: out, merges: s.merges });
+  };
+  const summaryBefore = snapSummary(summary);
+
+  const g1 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯', 'Jeremy'], maxCards: 2, direction: 'down-up', scoringSystem: 'Quadratic' });
+  const g2 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1, scoringSystem: 'Linear' });
+  const g3 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯', 'Hilary'], maxCards: 1, scoringSystem: 'Quadratic' });
+
+  assert.deepEqual([g1.gameId, g2.gameId, g3.gameId], ['20261229', '20261229-2', '20261229-3']);
+  assert.equal(games.getLastRow(), 4); // header + 3 rows
+  assert.deepEqual(games.getRange(2, 1, 3, 1).getValues().map((r) => r[0]), ['20261229', '20261229-2', '20261229-3']);
+  assert.equal(games.getRange(2, 1).getNumberFormat(), '@');
+  assert.equal(games.getRange(4, 1).getNumberFormat(), '@');
+  assert.equal(games.getRange(2, 1).getBackground(), '#FFFFFF');
+  assert.equal(games.getRange(2, 1).getFontWeight(), 'normal');
+
+  // 3*3 + 2*1 + 3*1 = 14 score rows appended (rows 2..15), col H empty across all
+  assert.equal(scores.getLastRow(), 15);
+  assert.equal(scores.getRange(2, 4).getValue(), 'Oliver');
+  assert.equal(scores.getRange(3, 4).getValue(), '思斯');
+  assert.equal(scores.getRange(2, 1).getNumberFormat(), '@');
+  assert.equal(scores.getRange(15, 1).getNumberFormat(), '@');
+  for (let r = 2; r <= 15; r++) {
+    assert.equal(scores.getRange(r, 8).getValue(), '', `Scores!H${r} must stay empty`);
+    assert.equal(scores.getRange(r, 1).getBackground(), '#FFFFFF');
+  }
+
+  // H1 untouched & Summary untouched
+  assert.equal(scores.getRange(1, 8).getFormula(), FULL_COL_H1);
+  assert.equal(snapSummary(summary), summaryBefore);
+});
+
+test('SS-04..SS-05: H1 custom ARRAYFORMULA preserved; blank or broken H1 repaired', () => {
+  // Custom valid ARRAYFORMULA must NEVER be overwritten
+  const customFormula = '=ARRAYFORMULA(IF(ROW(A:A)=1,"score","custom"))';
+  const wbCustom = createWorkbook({ h1Formula: customFormula });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  assert.equal(wbCustom.scores.getRange(1, 8).getFormula(), customFormula);
+
+  // Blank H1 repaired
+  const wbBlank = createWorkbook({ h1Formula: null });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  assert.equal(wbBlank.scores.getRange(1, 8).getFormula(), backend.SCORES_HEADER_FORMULA);
+  assert.equal(wbBlank.scores.getRange(1, 8).getBackground(), '#316A41');
+  assert.equal(wbBlank.scores.getRange(1, 8).getFontWeight(), 'bold');
+
+  // Non-ARRAYFORMULA string repaired
+  const wbBroken = createWorkbook({ h1Formula: '=SUM(A1:A2)' });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  assert.equal(wbBroken.scores.getRange(1, 8).getFormula(), backend.SCORES_HEADER_FORMULA);
+});
+
+// ---------------------------------------------------------------------------
+// SS-07..SS-11: Summary Auto-Sync, Multiple New Players & Missing Summary
+// ---------------------------------------------------------------------------
+
+test('SS-08..SS-11: multiple new players extend Summary cleanly & missing Summary falls back gracefully', () => {
+  const { summary } = createWorkbook();
+
+  backend.createGame({
+    dateStr: '2026-12-29',
+    players: ['Oliver', 'Maya', 'Sam'],
+    maxCards: 2,
+    direction: 'up-down'
+  });
+
+  // Maya & Sam inserted after row 16 -> rows 17 & 18; Game Log header shifts 20 -> 22
+  assert.equal(summary.getRange(17, 2).getValue(), 'Maya');
+  assert.equal(summary.getRange(18, 2).getValue(), 'Sam');
+  assert.equal(summary.getRange(22, 20).getValue(), 'Maya'); // col T
+  assert.equal(summary.getRange(22, 21).getValue(), 'Sam');  // col U
+  assert.equal(summary.getRange(23, 20).getNumberFormat(), '#,##0');
+  assert.match(summary.getRange(23, 21).getFormula(), /SUMIFS/);
+  assert.equal(summary.merges.filter((m) => m.row === 2 && m.endCol === 21).length, 1);
+  assert.equal(summary.merges.filter((m) => m.row === 21 && m.endCol === 21).length, 1);
+  assert.match(summary.getRange(23, 7).getFormula(), /\$I\$22:\$U\$22/);
+  assert.match(summary.getRange(23, 8).getFormula(), /MAX\(I23:U23\)/);
+  assert.match(summary.getRange(6, 3).getFormula(), /\$F\$23:\$F="Complete"/);
+  assert.match(summary.getRange(18, 10).getFormula(), /COUNTIFS/);
+
+  // Backfill test: player exists in Game Log header but missing from Leaderboard
+  summary.getRange(22, 22).setValue('Ghost');
+  backend.createGame({ dateStr: '2026-12-30', players: ['Oliver', 'Ghost'], maxCards: 1 });
+  assert.equal(summary.getRange(19, 2).getValue(), 'Ghost');
+  assert.equal(summary.getRange(23, 23).getValue(), ''); // no duplicate col W created
+
+  // Missing Summary sheet still works cleanly
+  createWorkbook({ includeSummary: false });
+  const res = backend.createGame({ dateStr: '2026-12-30', players: ['Oliver', 'Zoe'], maxCards: 1 });
+  assert.equal(res.gameId, '20261230');
+  assert.equal(backend.getAppData().games.length, 1);
+  assert.equal(backend.deleteGame('20261230').ok, true);
+});
+
+// ---------------------------------------------------------------------------
+// SS-12..SS-18: Reads, Completed-Only LB, Ties, Errors & Interleaved Rows
+// ---------------------------------------------------------------------------
+
+test('SS-12..SS-15: newest-first, completed-only LB vs accuracy, Draw!/N/A & formula error resilience', () => {
+  const { games, scores } = createWorkbook();
+  seedCompletedGame(games, scores, '20261220', '2026-12-20', ['Oliver', 'Jeremy'], [
+    { cards: 1, bids: [0, 0], wons: [0, 0] } // Draw! 10-10
+  ], 'Quadratic', '1', 0);
+  seedCompletedGame(games, scores, '20261221', '2026-12-21', ['Oliver', 'Jeremy'], [
+    { cards: 1, bids: [1, 0], wons: [1, 0] } // Oliver 11, Jeremy 10
+  ], 'Quadratic', '1', 0);
+
+  // Inject formula errors into Scores!H
+  scores.getRange(2, 8).setValue('Err:539');
+  scores.getRange(3, 8).setValue('#REF!');
+  scores.getRange(4, 8).setValue('#N/A');
+  scores.getRange(5, 8).setValue('#VALUE!');
+
+  // Create an unfinished 2-round game and score only round 1 (Jeremy misses, Oliver hits)
+  const wip = backend.createGame({ dateStr: '2026-12-22', players: ['Oliver', 'Jeremy'], maxCards: 2, direction: 'down-up' });
+  backend.saveRound({ gameId: wip.gameId, roundIndex: 0, bids: [1, 2], wons: [1, 0] }); // Oliver +11 (1/1), Jeremy -4 (0/1)
+
+  const app = backend.getAppData();
+  assert.deepEqual(app.games.map((g) => g.gameId), ['20261222', '20261221', '20261220']);
+  assert.equal(app.games[2].winner, 'Draw!');
+  assert.equal(app.games[1].winner, 'Oliver');
+
+  const oliver = app.leaderboard.find((p) => p.player === 'Oliver');
+  const jeremy = app.leaderboard.find((p) => p.player === 'Jeremy');
+  // Completed games only: 20261220 (Draw: 10/10) + 20261221 (11/10)
+  assert.equal(oliver.gamesPlayed, 2);
+  assert.equal(oliver.wins, 1); // Draw awards 0 wins
+  assert.equal(oliver.totalScore, 21);
+  assert.equal(jeremy.gamesPlayed, 2);
+  assert.equal(jeremy.wins, 0);
+  assert.equal(jeremy.lowScore, 10); // -4 from unfinished game excluded!
+  // Bid Accuracy includes scored rounds across ALL games (incl. unfinished)
+  assert.equal(oliver.bidAccuracy, 1); // 3/3
+  assert.equal((jeremy.bidAccuracy * 100).toFixed(1), '66.7'); // 2/3
+});
+
+test('SS-16..SS-18: partial/out-of-order saves, interleaved non-contiguous rows, lead rotation & notes', () => {
+  const { games, scores } = createWorkbook();
+  // Create two games with interleaved rows manually to test non-contiguous code paths
+  games.getRange(2, 1, 2, 7).setValues([
+    ['G_A', '2026-12-20', 'Quadratic', '1-2-1', 2, 3, ''],
+    ['G_B', '2026-12-21', 'Quadratic', '1', 2, 1, '']
+  ]);
+  scores.getRange(2, 1, 7, 8).setValues([
+    ['G_A', 1, 1, 'Oliver', '', '', 1, ''],
+    ['G_B', 1, 1, 'Oliver', 0, 0, 1, ''],
+    ['G_A', 1, 1, '思斯', '', '', 0, ''],
+    ['G_A', 2, 2, 'Oliver', '', '', 0, ''],
+    ['G_A', 2, 2, '思斯', '', '', 1, ''],
+    ['G_A', 3, 1, 'Oliver', '', '', 1, ''],
+    ['G_A', 3, 1, '思斯', '', '', 0, '']
+  ]);
+
+  // Partial save (bids only) on round 3 first (out-of-order), then wons on round 3
+  backend.saveRound({ gameId: 'G_A', roundIndex: 2, bids: [1, 0], wons: ['', ''] });
+  let ga = backend.getGame('G_A');
+  assert.deepEqual(ga.rounds[2].bids, [1, 0]);
+  assert.deepEqual(ga.rounds[2].wons, [null, null]);
+  assert.equal(scores.getRange(3, 5).getValue(), 0); // G_B untouched
+
+  backend.saveRound({ gameId: 'G_A', roundIndex: 2, bids: [1, 0], wons: [1, 0] });
+  ga = backend.getGame('G_A');
+  assert.deepEqual(ga.rounds[2].scores, [11, 10]);
+
+  // Non-contiguous lead rotation via legacy alias updateFirstDealer
+  backend.updateFirstDealer({ gameId: 'G_A', firstDealerIndex: 0 }); // lead becomes index 1 (思斯)
+  ga = backend.getGame('G_A');
+  assert.equal(ga.firstLeadIndex, 1);
+  assert.equal(ga.rounds[0].leadIndex, 1);
+  assert.equal(ga.rounds[1].leadIndex, 0);
+  assert.equal(scores.getRange(3, 7).getValue(), 1); // G_B lead untouched
+
+  // addGameNote does not double-prefix "- "
+  backend.addGameNote({ gameId: 'G_A', note: 'First note' });
+  const noted = backend.addGameNote({ gameId: 'G_A', note: '- Already prefixed' });
+  assert.deepEqual(noted.game.notes, ['- First note', '- Already prefixed']);
+
+  // Fragmented delete removes ONLY G_A rows, leaves G_B intact
+  const del = backend.deleteGame('G_A');
+  assert.equal(del.ok, true);
+  assert.equal(games.getLastRow(), 2);
+  assert.equal(games.getRange(2, 1).getValue(), 'G_B');
+  assert.equal(scores.getLastRow(), 2);
+  assert.equal(scores.getRange(2, 1).getValue(), 'G_B');
+});
+
+// ---------------------------------------------------------------------------
+// SS-06 & SS-19..SS-22: importGame Inference, Validation Guards & Scaling
+// ---------------------------------------------------------------------------
+
+test('SS-19..SS-22: importGame inference, validation guards & 2P/6P/27P/52P scaling', () => {
+  createWorkbook();
+
+  // Auto-infer up-down format & legacy firstDealerIndex
+  const imp = backend.importGame({
+    dateStr: '2026-12-28',
+    players: ['Oliver', '思斯', 'Jeremy'],
+    firstDealerIndex: 2, // lead = 0 (Oliver)
+    scoringSystem: 'Linear',
+    rounds: [
+      { cards: 1, bids: [0, 0, 1], wons: [0, 0, 1] },
+      { cards: 2, bids: [1, 1, 0], wons: [1, 0, 1] },
+      { cards: 1, bids: [0, 0, 0], wons: [0, 0, 0] }
+    ],
+    notes: ['- Already dashed', 'Second note']
+  });
+  assert.equal(imp.game.format, '1-2-1');
+  assert.equal(imp.game.scoringSystem, 'Linear');
+  assert.equal(imp.game.firstLeadIndex, 0);
+  assert.deepEqual(imp.game.totals.scores, [31, 20, 22]);
+  assert.deepEqual(imp.game.notes, ['- Already dashed', '- Second note']);
+
+  // Validation guards
+  assert.throws(() => backend.createGame({ dateStr: '2026-02-30', players: ['A', 'B'] }), /Invalid calendar date/);
+  assert.throws(() => backend.createGame({ dateStr: '2026/12/28', players: ['A', 'B'] }), /Invalid date format/);
+  assert.throws(() => backend.createGame({ dateStr: '', players: ['A', 'B'] }), /Invalid date format/);
+  assert.throws(() => backend.createGame({ dateStr: '2026-12-29', players: ['Solo'] }), /2 to 52/);
+  assert.throws(() => backend.createGame({ dateStr: '2026-12-29', players: Array.from({ length: 53 }, (_, i) => `P${i}`) }), /2 to 52/);
+  assert.throws(() => backend.createGame({ dateStr: '2026-12-29', players: ['A', 'A'] }), /Duplicate player/);
+  assert.equal(backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B', 'C', 'D', 'E', 'F'], maxCards: 9 }).game.format, '8-1-8');
+  assert.throws(() => backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B', 'C', 'D', 'E', 'F'], format: '9-1-9' }), /max cards per round is 8/);
+  assert.throws(() => backend.importGame({ dateStr: '2026-12-29', players: ['A', 'B'], format: '1', rounds: [{ cards: 1 }, { cards: 1 }] }), /at most 1 rounds/);
+  assert.throws(() => backend.addGameNote({ gameId: '20261228', note: '   ' }), /cannot be empty/);
+  assert.throws(() => backend.deleteGame('Summary'), /system sheet/i);
+  assert.throws(() => backend.deleteGame('Games'), /system sheet/i);
+  assert.throws(() => backend.deleteGame('Scores'), /system sheet/i);
+  assert.throws(() => backend.deleteGame('20261228'), /Completed games cannot be deleted/);
+  assert.throws(() => backend.deleteGame('MISSING'), /Game not found/);
+  assert.throws(() => backend.getGame('MISSING'), /Game not found/);
+
+  // Scaling check: 2P (10-1-10 = 19R), 6P (8-1-8 = 15R), 27P (1 = 1R), 52P (1 = 1R)
+  const c2 = backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B'] });
+  const c6 = backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B', 'C', 'D', 'E', 'F'] });
+  const c27 = backend.createGame({ dateStr: '2026-12-29', players: Array.from({ length: 27 }, (_, i) => `Q${i}`) });
+  const c52 = backend.createGame({ dateStr: '2026-12-29', players: Array.from({ length: 52 }, (_, i) => `R${i}`) });
+  assert.equal(c2.game.format, '10-1-10');
+  assert.equal(c2.game.totalRounds, 19);
+  assert.equal(c6.game.format, '8-1-8');
+  assert.equal(c6.game.totalRounds, 15);
+  assert.equal(c27.game.format, '1');
+  assert.equal(c27.game.totalRounds, 1);
+  assert.equal(c52.game.format, '1');
+  assert.equal(c52.game.totalRounds, 1);
+});

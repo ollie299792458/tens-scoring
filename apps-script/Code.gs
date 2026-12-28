@@ -1,8 +1,8 @@
 /**
  * Tens (Contract Whist) — Google Apps Script Backend
  *
- * Normalized 3-sheet schema:
- *   - Summary : Career Game Log (B5:...) & Player Career Leaderboard (B..J)
+ * Normalized 3-sheet schema (append-only, oldest -> newest):
+ *   - Summary : Player Career Leaderboard (B4:J16) above formula-driven Game Log (B19:S...)
  *   - Games   : game_id | date | scoring_system | format | player_count | rounds | notes
  *   - Scores  : game_id | round_index | cards | player | bid | won | lead | score
  *
@@ -22,9 +22,7 @@ var DEFAULT_MAX_CARDS = 10;
 var DEFAULT_DIRECTION = 'down-up'; // M-1-M
 var DEFAULT_SCORING = 'Quadratic';
 
-var GAME_LOG_HEADER_ROW = 5;
-var GAME_LOG_FIRST_DATA_ROW = 6;
-var GAME_LOG_FIRST_PLAYER_COL = 8; // Column H (B=Date, C=Game ID, D=Format, E=Scoring, F=Winner, G=Winning Score)
+var DEFAULT_GAME_LOG_FIRST_PLAYER_COL = 9; // Column I (B=Date, C=Game ID, D=Format, E=Scoring, F=Status, G=Winner, H=Winning Score)
 
 var COLOR_HEADER_BG = '#316A41';
 var COLOR_HEADER_FG = '#FFFFFF';
@@ -33,10 +31,10 @@ var COLOR_ROW_ALT = '#F6FAF3';
 var COLOR_ROW_PLAIN = '#FFFFFF';
 
 var SCORES_HEADER_FORMULA =
-  '={"score"; ARRAYFORMULA(IF((A2:A="")+(E2:E="")+(F2:F=""), "", ' +
-  'IF(VLOOKUP(A2:A, Games!A:C, 3, FALSE)="Linear", ' +
-  'IF(E2:E=F2:F, 10+E2:E, F2:F), ' +
-  'IF(E2:E=F2:F, 10+E2:E^2, F2:F-(F2:F-E2:E)^2))))}';
+  '=ARRAYFORMULA(IF(ROW(A:A)=1, "score", IF((A:A="")+(E:E="")+(F:F=""), "", ' +
+  'IF(VLOOKUP(TO_TEXT(A:A), {ARRAYFORMULA(TO_TEXT(Games!A:A)), Games!C:C}, 2, FALSE)="Linear", ' +
+  'IF(E:E=F:F, 10+E:E, F:F), ' +
+  'IF(E:E=F:F, 10+E:E^2, F:F-(F:F-E:E)^2)))))';
 
 // ---------------------------------------------------------------------------
 // Pure Helpers (shared with Node.js unit tests)
@@ -340,11 +338,10 @@ function getRequiredSheets_(ss) {
 
 function ensureScoresScoreFormula_(scoresSheet) {
   var h1 = scoresSheet.getRange(1, 8);
-  var currentFormula = String(h1.getFormula() || '');
+  var currentFormula = String(h1.getFormula() || '').trim();
   if (
     !currentFormula ||
-    currentFormula.toUpperCase().indexOf('ARRAYFORMULA') === -1 ||
-    currentFormula.indexOf('A2:A') === -1
+    currentFormula.toUpperCase().indexOf('ARRAYFORMULA') === -1
   ) {
     h1.setFormula(SCORES_HEADER_FORMULA);
     h1.setBackground(COLOR_HEADER_BG);
@@ -634,54 +631,28 @@ function buildGameObject_(meta, scoreRows) {
 }
 
 // ---------------------------------------------------------------------------
-// Summary Sheet Reconciliation
+// Summary Sheet Layout & Brand-New Player Extension
 // ---------------------------------------------------------------------------
 
 function locateSummaryLayout_(summarySheet) {
-  var lastRow = Math.max(summarySheet.getLastRow(), 24);
-  var lastCol = Math.max(summarySheet.getLastColumn(), 18);
+  var lastRow = Math.max(summarySheet.getLastRow(), 30);
+  var lastCol = Math.max(summarySheet.getLastColumn(), 19);
   var values = summarySheet.getRange(1, 1, lastRow, lastCol).getValues();
+  var formulas = summarySheet.getRange(1, 1, lastRow, lastCol).getFormulas();
 
-  // Game Log player columns on row 5 (H5..)
-  var row5 = values[GAME_LOG_HEADER_ROW - 1] || [];
-  var playerCols = [];
-  var col = GAME_LOG_FIRST_PLAYER_COL;
-  while (col <= row5.length) {
-    var header = String(row5[col - 1] || '').trim();
-    if (!header) {
-      break;
-    }
-    playerCols.push({ name: header, col: col, letter: colIndexToLetter(col) });
-    col += 1;
-  }
-  var lastPlayerCol = playerCols.length > 0
-    ? playerCols[playerCols.length - 1].col
-    : GAME_LOG_FIRST_PLAYER_COL - 1;
-
-  // Locate "Player Career Leaderboard" section in column B
   var leaderboardTitleRow = -1;
-  for (var r = GAME_LOG_FIRST_DATA_ROW - 1; r < values.length; r++) {
+  var gameLogTitleRow = -1;
+
+  for (var r = 0; r < values.length; r++) {
     var cellB = String((values[r] || [])[1] || '').trim();
-    if (cellB === 'Player Career Leaderboard') {
+    if (cellB === 'Player Career Leaderboard' && leaderboardTitleRow === -1) {
       leaderboardTitleRow = r + 1;
-      break;
+    } else if (cellB === 'Game Log' && gameLogTitleRow === -1) {
+      gameLogTitleRow = r + 1;
     }
   }
 
-  // Count existing Game Log rows between row 6 and leaderboardTitleRow - 1 (non-empty col C)
-  var gameSearchEnd = leaderboardTitleRow > 0 ? leaderboardTitleRow - 3 : values.length;
-  var gameLogRowCount = 0;
-  for (var gr = GAME_LOG_FIRST_DATA_ROW; gr <= gameSearchEnd; gr++) {
-    var idCell = normalizeGameId_((values[gr - 1] || [])[2]);
-    if (idCell) {
-      gameLogRowCount += 1;
-    } else if (gr > GAME_LOG_FIRST_DATA_ROW && gameLogRowCount > 0) {
-      break;
-    }
-  }
-  var lastGameRow = GAME_LOG_FIRST_DATA_ROW + gameLogRowCount - 1;
-
-  // Leaderboard rows
+  // Leaderboard rows (above Game Log in current layout)
   var lbHeaderRow = leaderboardTitleRow > 0 ? leaderboardTitleRow + 1 : -1;
   var lbFirstDataRow = leaderboardTitleRow > 0 ? leaderboardTitleRow + 2 : -1;
   var lbLastDataRow = lbFirstDataRow > 0 ? lbFirstDataRow - 1 : -1;
@@ -697,12 +668,61 @@ function locateSummaryLayout_(summarySheet) {
     }
   }
 
+  // Game Log section
+  var gameLogHeaderRow = gameLogTitleRow > 0 ? gameLogTitleRow + 1 : -1;
+  var gameLogFirstDataRow = gameLogTitleRow > 0 ? gameLogTitleRow + 2 : -1;
+  var firstPlayerCol = DEFAULT_GAME_LOG_FIRST_PLAYER_COL;
+  var playerCols = [];
+
+  if (gameLogHeaderRow > 0) {
+    var headerRowVals = values[gameLogHeaderRow - 1] || [];
+    var winningScoreCol = -1;
+    for (var c = 1; c < headerRowVals.length; c++) {
+      if (String(headerRowVals[c] || '').trim() === 'Winning Score') {
+        winningScoreCol = c + 1;
+        break;
+      }
+    }
+    firstPlayerCol = winningScoreCol > 0 ? winningScoreCol + 1 : DEFAULT_GAME_LOG_FIRST_PLAYER_COL;
+
+    var col = firstPlayerCol;
+    while (col <= headerRowVals.length) {
+      var header = String(headerRowVals[col - 1] || '').trim();
+      if (!header) {
+        break;
+      }
+      playerCols.push({ name: header, col: col, letter: colIndexToLetter(col) });
+      col += 1;
+    }
+  }
+
+  var lastPlayerCol = playerCols.length > 0
+    ? playerCols[playerCols.length - 1].col
+    : firstPlayerCol - 1;
+
+  var gameLogLastFormulaRow = gameLogFirstDataRow > 0 ? gameLogFirstDataRow : -1;
+  if (gameLogFirstDataRow > 0) {
+    var winnerColIdx = Math.max(0, firstPlayerCol - 3); // col G (index 6) when firstPlayerCol is 9 (I)
+    for (var gr = gameLogFirstDataRow; gr <= lastRow; gr++) {
+      var rowVals = values[gr - 1] || [];
+      var rowForms = formulas[gr - 1] || [];
+      var wVal = String(rowVals[winnerColIdx] === undefined ? '' : rowVals[winnerColIdx]).trim();
+      var wForm = String(rowForms[winnerColIdx] === undefined ? '' : rowForms[winnerColIdx]).trim();
+      if (wVal !== '' || wForm !== '') {
+        gameLogLastFormulaRow = gr;
+      }
+    }
+  }
+
   return {
     values: values,
     playerCols: playerCols,
+    firstPlayerCol: firstPlayerCol,
     lastPlayerCol: lastPlayerCol,
-    gameLogRowCount: gameLogRowCount,
-    lastGameRow: lastGameRow,
+    gameLogTitleRow: gameLogTitleRow,
+    gameLogHeaderRow: gameLogHeaderRow,
+    gameLogFirstDataRow: gameLogFirstDataRow,
+    gameLogLastFormulaRow: gameLogLastFormulaRow,
     leaderboardTitleRow: leaderboardTitleRow,
     lbHeaderRow: lbHeaderRow,
     lbFirstDataRow: lbFirstDataRow,
@@ -711,203 +731,167 @@ function locateSummaryLayout_(summarySheet) {
   };
 }
 
-function buildSummaryPlayerFormula_(row, colLetter) {
+function buildGameLogPlayerFormula_(row, colLetter, headerRow) {
   return (
-    '=IF(COUNTIFS(Scores!$A:$A, $C' + row + ', Scores!$D:$D, ' + colLetter + '$5)=0, "", ' +
-    'SUMIFS(Scores!$H:$H, Scores!$A:$A, $C' + row + ', Scores!$D:$D, ' + colLetter + '$5))'
+    '=IF($C' + row + '="", "", IF(COUNTIFS(Scores!$A:$A, $C' + row + ', Scores!$D:$D, ' +
+    colLetter + '$' + headerRow + ', Scores!$H:$H, "<>")=0, "", ' +
+    'SUMIFS(Scores!$H:$H, Scores!$A:$A, $C' + row + ', Scores!$D:$D, ' +
+    colLetter + '$' + headerRow + ')))'
   );
 }
 
-function syncSummaryAfterGamesChange_(ss, extraPlayers) {
+function ensurePlayersInSummary_(ss, players) {
   var summarySheet = ss.getSheetByName(SUMMARY_SHEET_NAME);
   if (!summarySheet) {
     return;
   }
-  var gamesSheet = ss.getSheetByName(GAMES_SHEET_NAME);
-  var scoresSheet = ss.getSheetByName(SCORES_SHEET_NAME);
-  var numGames = gamesSheet ? Math.max(0, gamesSheet.getLastRow() - 1) : 0;
-  var lastScoresRow = scoresSheet ? Math.max(scoresSheet.getLastRow(), 2) : 2;
-
   var layout = locateSummaryLayout_(summarySheet);
+  if (layout.gameLogHeaderRow < 1) {
+    return;
+  }
 
-  // 1. Collect any new players from extraPlayers (and Scores tab)
   var existingPlayerMap = {};
   layout.playerCols.forEach(function (pc) { existingPlayerMap[pc.name] = true; });
   var existingLbMap = {};
   layout.leaderboardPlayers.forEach(function (lp) { existingLbMap[lp.name] = true; });
 
-  var candidates = (extraPlayers || []).slice();
-  if (scoresSheet && scoresSheet.getLastRow() >= 2) {
-    var playerColVals = scoresSheet.getRange(2, 4, scoresSheet.getLastRow() - 1, 1).getValues();
-    for (var sc = 0; sc < playerColVals.length; sc++) {
-      var pn = String(playerColVals[sc][0] || '').trim();
-      if (pn) {
-        candidates.push(pn);
-      }
-    }
-  }
-
   var newPlayers = [];
-  candidates.forEach(function (name) {
-    var clean = String(name || '').trim();
-    if (clean && !existingPlayerMap[clean]) {
+  var newPlayerSeen = {};
+  (players || []).forEach(function (rawName) {
+    var clean = String(rawName || '').trim();
+    if (clean && !existingPlayerMap[clean] && !newPlayerSeen[clean]) {
       newPlayers.push(clean);
-      existingPlayerMap[clean] = true;
+      newPlayerSeen[clean] = true;
     }
   });
 
+  var missingLbPlayers = [];
+  var missingLbSeen = {};
+  newPlayers.forEach(function (name) {
+    if (!existingLbMap[name] && !missingLbSeen[name]) {
+      missingLbPlayers.push(name);
+      missingLbSeen[name] = true;
+    }
+  });
+  layout.playerCols.forEach(function (pc) {
+    if (!existingLbMap[pc.name] && !missingLbSeen[pc.name]) {
+      missingLbPlayers.push(pc.name);
+      missingLbSeen[pc.name] = true;
+    }
+  });
+
+  // Fast path: Summary is 100% formula-driven; do nothing unless a brand-new player joins
+  if (newPlayers.length === 0 && missingLbPlayers.length === 0) {
+    return;
+  }
+
+  // 1. Insert missing players into the Leaderboard section first (shifts Game Log down automatically)
+  if (layout.leaderboardTitleRow > 0 && missingLbPlayers.length > 0) {
+    var insertAfterRow = layout.lbLastDataRow >= layout.lbFirstDataRow
+      ? layout.lbLastDataRow
+      : layout.lbHeaderRow;
+    for (var ml = 0; ml < missingLbPlayers.length; ml++) {
+      summarySheet.insertRowAfter(insertAfterRow);
+      var newLbRow = insertAfterRow + 1;
+      var nameCell = summarySheet.getRange(newLbRow, 2);
+      nameCell.setValue(missingLbPlayers[ml]);
+      nameCell.setFontWeight('normal');
+      nameCell.setFontColor('#000000');
+      insertAfterRow = newLbRow;
+    }
+    // Re-locate after row insertions so Game Log indices reflect the shift
+    layout = locateSummaryLayout_(summarySheet);
+  }
+
+  var hdrRow = layout.gameLogHeaderRow;
+  var firstDataRow = layout.gameLogFirstDataRow;
+  var lastDataRow = Math.max(firstDataRow, layout.gameLogLastFormulaRow);
+  var numLogRows = lastDataRow - firstDataRow + 1;
+  var firstPlayerCol = layout.firstPlayerCol;
+
+  // 2. Append any new player columns to the Game Log
   if (newPlayers.length > 0) {
-    var oldLastCol = layout.lastPlayerCol;
-    var nextCol = oldLastCol + 1;
+    var nextCol = layout.lastPlayerCol + 1;
     for (var np = 0; np < newPlayers.length; np++) {
       var pName = newPlayers[np];
-      var headerCell = summarySheet.getRange(GAME_LOG_HEADER_ROW, nextCol);
+      var colLetter = colIndexToLetter(nextCol);
+      var headerCell = summarySheet.getRange(hdrRow, nextCol);
       headerCell.setValue(pName);
       headerCell.setBackground(COLOR_HEADER_BG);
       headerCell.setFontColor(COLOR_HEADER_FG);
       headerCell.setFontWeight('bold');
       headerCell.setHorizontalAlignment('center');
 
-      layout.playerCols.push({ name: pName, col: nextCol, letter: colIndexToLetter(nextCol) });
+      var colFormulas = [];
+      for (var r = firstDataRow; r <= lastDataRow; r++) {
+        colFormulas.push([buildGameLogPlayerFormula_(r, colLetter, hdrRow)]);
+      }
+      var colRange = summarySheet.getRange(firstDataRow, nextCol, numLogRows, 1);
+      colRange.setFormulas(colFormulas);
+      colRange.setNumberFormat('#,##0');
+
+      layout.playerCols.push({ name: pName, col: nextCol, letter: colLetter });
       layout.lastPlayerCol = nextCol;
       nextCol += 1;
     }
 
-    if (layout.lastPlayerCol > oldLastCol) {
-      setMergeSpan_(summarySheet, 2, 2, layout.lastPlayerCol);
-      setMergeSpan_(summarySheet, 4, 2, layout.lastPlayerCol);
+    // 3. Extend Title & Game Log banner merges
+    setMergeSpan_(summarySheet, 2, 2, layout.lastPlayerCol);
+    if (layout.gameLogTitleRow > 0) {
+      setMergeSpan_(summarySheet, layout.gameLogTitleRow, 2, layout.lastPlayerCol);
     }
 
-    // Append missing players to Career Leaderboard
-    if (layout.leaderboardTitleRow > 0) {
-      newPlayers.forEach(function (newP) {
-        if (!existingLbMap[newP]) {
-          var lbRow = layout.lbLastDataRow + 1;
-          var nameCell = summarySheet.getRange(lbRow, 2);
-          nameCell.setValue(newP);
-          nameCell.setFontWeight('normal');
-          nameCell.setFontColor('#000000');
-          summarySheet.getRange(lbRow, 2, 1, 9).setBackground(
-            lbRow % 2 === 0 ? COLOR_ROW_ALT : COLOR_ROW_PLAIN
-          );
-          layout.leaderboardPlayers.push({ name: newP, row: lbRow });
-          layout.lbLastDataRow = lbRow;
-          existingLbMap[newP] = true;
-        }
-      });
+    // 4. Update Winner (col G / firstPlayerCol-2) and Winning Score (col H / firstPlayerCol-1) formulas
+    var firstPLetter = colIndexToLetter(firstPlayerCol);
+    var lastPLetter = colIndexToLetter(layout.lastPlayerCol);
+    var winnerCol = firstPlayerCol - 2;
+    var winScoreCol = firstPlayerCol - 1;
+    var gwFormulas = [];
+    for (var wr = firstDataRow; wr <= lastDataRow; wr++) {
+      var rowSpan = firstPLetter + wr + ':' + lastPLetter + wr;
+      gwFormulas.push([
+        '=IF(C' + wr + '="", "", IF(COUNTIFS(Scores!$A:$A, C' + wr + ', Scores!$H:$H, "<>")=0, "N/A", ' +
+        'IF(COUNTIF(' + rowSpan + ', H' + wr + ')>1, "Draw!", ' +
+        'INDEX($' + firstPLetter + '$' + hdrRow + ':$' + lastPLetter + '$' + hdrRow + ', 1, MATCH(H' + wr + ', ' + rowSpan + ', 0)))))',
+        '=IF(C' + wr + '="", "", IF(COUNTIFS(Scores!$A:$A, C' + wr + ', Scores!$H:$H, "<>")=0, 0, MAX(' + rowSpan + ')))'
+      ]);
     }
+    summarySheet.getRange(firstDataRow, winnerCol, numLogRows, 2).setFormulas(gwFormulas);
   }
 
-  // Also ensure any existing Game Log column players missing from Leaderboard are appended
-  if (layout.leaderboardTitleRow > 0) {
-    layout.playerCols.forEach(function (pc) {
-      if (!existingLbMap[pc.name]) {
-        var lbRow = layout.lbLastDataRow + 1;
-        var nameCell = summarySheet.getRange(lbRow, 2);
-        nameCell.setValue(pc.name);
-        nameCell.setFontWeight('normal');
-        nameCell.setFontColor('#000000');
-        layout.leaderboardPlayers.push({ name: pc.name, row: lbRow });
-        layout.lbLastDataRow = lbRow;
-        existingLbMap[pc.name] = true;
-      }
-    });
-  }
+  // 5. Rewrite Leaderboard formulas C..J using open-ended Complete-filtered ranges
+  if (layout.leaderboardTitleRow > 0 && layout.leaderboardPlayers.length > 0 && layout.lastPlayerCol >= firstPlayerCol) {
+    var firstPL = colIndexToLetter(firstPlayerCol);
+    var lastPL = colIndexToLetter(layout.lastPlayerCol);
+    var scoreGridOpen = '$' + firstPL + '$' + firstDataRow + ':$' + lastPL;
+    var headerRef = '$' + firstPL + '$' + hdrRow + ':$' + lastPL + '$' + hdrRow;
+    var statusColRef = '$F$' + firstDataRow + ':$F';
+    var winnerColRef = '$G$' + firstDataRow + ':$G';
 
-  // 2. Reconcile Game Log row count to match Games rows 2..(1+numGames)
-  var currentRows = layout.gameLogRowCount;
-  if (numGames > currentRows) {
-    var toInsert = numGames - currentRows;
-    for (var ins = 0; ins < toInsert; ins++) {
-      summarySheet.insertRowBefore(GAME_LOG_FIRST_DATA_ROW);
-    }
-  } else if (numGames < currentRows) {
-    var toDelete = currentRows - numGames;
-    for (var del = 0; del < toDelete; del++) {
-      summarySheet.deleteRow(GAME_LOG_FIRST_DATA_ROW);
-    }
-  }
-
-  // Re-locate after row insertions/deletions
-  layout = locateSummaryLayout_(summarySheet);
-  var lastPlayerCol = Math.max(layout.lastPlayerCol, GAME_LOG_FIRST_PLAYER_COL);
-  var lastPlayerLetter = colIndexToLetter(lastPlayerCol);
-  var targetLastGameRow = numGames > 0 ? (GAME_LOG_FIRST_DATA_ROW + numGames - 1) : GAME_LOG_FIRST_DATA_ROW;
-
-  // 3. Rewrite all Game Log formulas for rows 6..(5+numGames)
-  if (numGames > 0 && layout.playerCols.length > 0) {
-    var gridWidth = lastPlayerCol - 1; // B..lastPlayerCol
-    var formulaRows = [];
-    for (var i = 0; i < numGames; i++) {
-      var r = GAME_LOG_FIRST_DATA_ROW + i;
-      var gRow = 2 + i;
-      var rowFormulas = [
-        '=IF(Games!B' + gRow + '="", "", Games!B' + gRow + ')',
-        '=Games!A' + gRow,
-        '=Games!D' + gRow,
-        '=Games!C' + gRow,
-        '=IF(COUNT(H' + r + ':' + lastPlayerLetter + r + ')=0, "N/A", IF(COUNTIF(H' + r + ':' + lastPlayerLetter + r + ', G' + r + ')>1, "Draw!", INDEX($H$5:$' + lastPlayerLetter + '$5, 1, MATCH(G' + r + ', H' + r + ':' + lastPlayerLetter + r + ', 0))))',
-        '=IF(COUNT(H' + r + ':' + lastPlayerLetter + r + ')=0, 0, MAX(H' + r + ':' + lastPlayerLetter + r + '))'
-      ];
-      for (var pCol = GAME_LOG_FIRST_PLAYER_COL; pCol <= lastPlayerCol; pCol++) {
-        rowFormulas.push(buildSummaryPlayerFormula_(r, colIndexToLetter(pCol)));
-      }
-      formulaRows.push(rowFormulas);
-
-      var rowBg = r % 2 === 0 ? COLOR_ROW_ALT : COLOR_ROW_PLAIN;
-      resetDataRowStyle_(summarySheet, r, 2, gridWidth, rowBg);
+    var lbFormulas = [];
+    for (var li = 0; li < layout.leaderboardPlayers.length; li++) {
+      var rowNum = layout.leaderboardPlayers[li].row;
+      var playerSeries = 'INDEX(' + scoreGridOpen + ', 0, MATCH($B' + rowNum + ', ' + headerRef + ', 0))';
+      lbFormulas.push([
+        '=SUMPRODUCT((' + statusColRef + '="Complete")*ISNUMBER(' + playerSeries + '))',
+        '=COUNTIFS(' + statusColRef + ', "Complete", ' + winnerColRef + ', $B' + rowNum + ')',
+        '=IFERROR(D' + rowNum + '/C' + rowNum + ', 0)',
+        '=IFERROR(AVERAGEIFS(' + playerSeries + ', ' + statusColRef + ', "Complete", ' + playerSeries + ', "<>"), 0)',
+        '=IFERROR(MAXIFS(' + playerSeries + ', ' + statusColRef + ', "Complete", ' + playerSeries + ', "<>"), 0)',
+        '=IFERROR(MINIFS(' + playerSeries + ', ' + statusColRef + ', "Complete", ' + playerSeries + ', "<>"), 0)',
+        '=SUMIFS(' + playerSeries + ', ' + statusColRef + ', "Complete")',
+        '=IFERROR(SUMPRODUCT((Scores!$D$2:$D=B' + rowNum + ')*(Scores!$E$2:$E<>"")*(Scores!$F$2:$F<>"")*(Scores!$E$2:$E=Scores!$F$2:$F)) / COUNTIFS(Scores!$D:$D, B' + rowNum + ', Scores!$E:$E, "<>", Scores!$F:$F, "<>"), 0)'
+      ]);
     }
 
-    summarySheet.getRange(GAME_LOG_FIRST_DATA_ROW, 2, numGames, gridWidth).setFormulas(formulaRows);
-    summarySheet.getRange(GAME_LOG_FIRST_DATA_ROW, 2, numGames, 1).setNumberFormat('YYYY-MM-DD');
-    summarySheet.getRange(GAME_LOG_FIRST_DATA_ROW, 3, numGames, 2).setNumberFormat('@');
-    summarySheet.getRange(GAME_LOG_FIRST_DATA_ROW, 7, numGames, lastPlayerCol - 6).setNumberFormat('#,##0');
-  }
-
-  // 4. Rewrite Career Leaderboard header & formulas (C..J, including Bid Accuracy %)
-  if (layout.leaderboardTitleRow > 0) {
-    setMergeSpan_(summarySheet, layout.leaderboardTitleRow, 2, 10);
-    if (layout.lbHeaderRow > 0) {
-      var accHeader = summarySheet.getRange(layout.lbHeaderRow, 10);
-      accHeader.setValue('Bid Accuracy %');
-      accHeader.setBackground(COLOR_HEADER_BG);
-      accHeader.setFontColor(COLOR_HEADER_FG);
-      accHeader.setFontWeight('bold');
-      accHeader.setHorizontalAlignment('center');
-    }
-
-    if (layout.leaderboardPlayers.length > 0) {
-      var scoreGrid = '$H$6:$' + lastPlayerLetter + '$' + targetLastGameRow;
-      var headerRowRef = '$H$5:$' + lastPlayerLetter + '$5';
-      var winnerColRef = '$F$6:$F$' + targetLastGameRow;
-      var sPlayerRef = 'Scores!$D$2:$D' + lastScoresRow;
-      var sBidRef = 'Scores!$E$2:$E' + lastScoresRow;
-      var sWonRef = 'Scores!$F$2:$F' + lastScoresRow;
-
-      var lbFormulas = [];
-      for (var li = 0; li < layout.leaderboardPlayers.length; li++) {
-        var lr = layout.leaderboardPlayers[li].row;
-        lbFormulas.push([
-          '=COUNT(INDEX(' + scoreGrid + ',0,MATCH($B' + lr + ',' + headerRowRef + ',0)))',
-          '=COUNTIF(' + winnerColRef + ',$B' + lr + ')',
-          '=IFERROR(D' + lr + '/C' + lr + ',0)',
-          '=IFERROR(AVERAGE(INDEX(' + scoreGrid + ',0,MATCH($B' + lr + ',' + headerRowRef + ',0))),0)',
-          '=IFERROR(MAX(INDEX(' + scoreGrid + ',0,MATCH($B' + lr + ',' + headerRowRef + ',0))),0)',
-          '=IFERROR(MIN(INDEX(' + scoreGrid + ',0,MATCH($B' + lr + ',' + headerRowRef + ',0))),0)',
-          '=SUM(INDEX(' + scoreGrid + ',0,MATCH($B' + lr + ',' + headerRowRef + ',0)))',
-          '=IFERROR(SUMPRODUCT((' + sPlayerRef + '=$B' + lr + ')*(' + sBidRef + '<>"")*(' + sWonRef + '<>"")*(' + sBidRef + '=' + sWonRef + '))/SUMPRODUCT((' + sPlayerRef + '=$B' + lr + ')*(' + sBidRef + '<>"")*(' + sWonRef + '<>"")),0)'
-        ]);
-      }
-
-      var lbCount = layout.leaderboardPlayers.length;
-      summarySheet.getRange(layout.lbFirstDataRow, 3, lbCount, 8).setFormulas(lbFormulas);
-      summarySheet.getRange(layout.lbFirstDataRow, 3, lbCount, 2).setNumberFormat('#,##0');
-      summarySheet.getRange(layout.lbFirstDataRow, 5, lbCount, 1).setNumberFormat('0.0%');
-      summarySheet.getRange(layout.lbFirstDataRow, 6, lbCount, 1).setNumberFormat('0.0');
-      summarySheet.getRange(layout.lbFirstDataRow, 7, lbCount, 3).setNumberFormat('#,##0');
-      summarySheet.getRange(layout.lbFirstDataRow, 10, lbCount, 1).setNumberFormat('0.0%');
-      applyAlternatingFills_(summarySheet, layout.lbFirstDataRow, layout.lbLastDataRow, 2, 10);
-    }
+    var lbCount = layout.leaderboardPlayers.length;
+    summarySheet.getRange(layout.lbFirstDataRow, 3, lbCount, 8).setFormulas(lbFormulas);
+    summarySheet.getRange(layout.lbFirstDataRow, 3, lbCount, 2).setNumberFormat('#,##0');
+    summarySheet.getRange(layout.lbFirstDataRow, 5, lbCount, 1).setNumberFormat('0.0%');
+    summarySheet.getRange(layout.lbFirstDataRow, 6, lbCount, 1).setNumberFormat('#,##0.0');
+    summarySheet.getRange(layout.lbFirstDataRow, 7, lbCount, 3).setNumberFormat('#,##0');
+    summarySheet.getRange(layout.lbFirstDataRow, 10, lbCount, 1).setNumberFormat('0.0%');
+    applyAlternatingFills_(summarySheet, layout.lbFirstDataRow, layout.lbLastDataRow, 2, 10);
   }
 }
 
@@ -967,8 +951,9 @@ function getAppData() {
   var games = [];
   var activeGames = [];
 
-  // Build game summaries & leaderboard directly from Games + Scores so sheet formula errors never break the app
-  for (var i = 0; i < data.gamesMeta.length; i++) {
+  // Build game summaries & leaderboard directly from Games + Scores (returned newest-first)
+  // Games & Scores are stored append-only (oldest -> newest), so iterate in reverse.
+  for (var i = data.gamesMeta.length - 1; i >= 0; i--) {
     var meta = data.gamesMeta[i];
     var game = buildGameObject_(meta, data.scoresByGame[meta.gameId] || []);
     var scoresByPlayer = {};
@@ -979,15 +964,19 @@ function getAppData() {
       scoresByPlayer[pName] = sc;
       ensurePlayer(pName);
 
-      stats[pName].games += 1;
-      stats[pName].total += sc;
-      if (sc > stats[pName].high) stats[pName].high = sc;
-      if (sc < stats[pName].low) stats[pName].low = sc;
+      // Career Leaderboard game stats include completed games only (matching Summary Status = "Complete")
+      if (!game.inProgress) {
+        stats[pName].games += 1;
+        stats[pName].total += sc;
+        if (sc > stats[pName].high) stats[pName].high = sc;
+        if (sc < stats[pName].low) stats[pName].low = sc;
+      }
+      // Bid Accuracy % includes all scored rounds across all games (matching Summary!J)
       stats[pName].exactBids += toSafeNumber_(game.totals.exactBids[p], 0);
       stats[pName].playedRounds += toSafeNumber_(game.totals.completedPlayerRounds[p], 0);
     }
 
-    if (game.winner && game.winner !== 'Draw!' && game.winner !== 'N/A' && stats[game.winner]) {
+    if (!game.inProgress && game.winner && game.winner !== 'Draw!' && game.winner !== 'N/A' && stats[game.winner]) {
       stats[game.winner].wins += 1;
     }
 
@@ -1063,13 +1052,13 @@ function insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, pl
 
   ensureScoresScoreFormula_(scoresSheet);
 
-  // 1. Insert new game at Row 2 of Games (newest first)
-  gamesSheet.insertRowBefore(2);
-  resetDataRowStyle_(gamesSheet, 2, 1, 7, COLOR_ROW_PLAIN);
-  gamesSheet.getRange(2, 1).setNumberFormat('@');
-  gamesSheet.getRange(2, 2).setNumberFormat('YYYY-MM-DD');
-  gamesSheet.getRange(2, 4).setNumberFormat('@');
-  gamesSheet.getRange(2, 1, 1, 7).setValues([[
+  // 1. Append new game to the bottom of Games (oldest -> newest)
+  var nextGameRow = Math.max(2, gamesSheet.getLastRow() + 1);
+  resetDataRowStyle_(gamesSheet, nextGameRow, 1, 7, COLOR_ROW_PLAIN);
+  gamesSheet.getRange(nextGameRow, 1).setNumberFormat('@');
+  gamesSheet.getRange(nextGameRow, 2).setNumberFormat('YYYY-MM-DD');
+  gamesSheet.getRange(nextGameRow, 4).setNumberFormat('@');
+  gamesSheet.getRange(nextGameRow, 1, 1, 7).setValues([[
     String(gameId),
     dateParts.iso,
     scoringSystem,
@@ -1079,7 +1068,7 @@ function insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, pl
     joinNotesLines_(cleanNotes)
   ]]);
 
-  // 2. Build all Scores rows (cols A..G only; NEVER overwrite col H formula!)
+  // 2. Build all Scores rows (cols A..G only; NEVER write to col H!)
   var scoreRows = [];
   var n = players.length;
   for (var ri = 0; ri < formatSpec.cards.length; ri++) {
@@ -1102,17 +1091,17 @@ function insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, pl
   }
 
   if (scoreRows.length > 0) {
-    scoresSheet.insertRowsBefore(2, scoreRows.length);
-    var insertRange = scoresSheet.getRange(2, 1, scoreRows.length, 7);
-    insertRange.setBackground(COLOR_ROW_PLAIN);
-    insertRange.setFontColor('#000000');
-    insertRange.setFontWeight('normal');
-    scoresSheet.getRange(2, 1, scoreRows.length, 1).setNumberFormat('@');
-    insertRange.setValues(scoreRows);
+    var nextScoreRow = Math.max(2, scoresSheet.getLastRow() + 1);
+    var appendRange = scoresSheet.getRange(nextScoreRow, 1, scoreRows.length, 7);
+    appendRange.setBackground(COLOR_ROW_PLAIN);
+    appendRange.setFontColor('#000000');
+    appendRange.setFontWeight('normal');
+    scoresSheet.getRange(nextScoreRow, 1, scoreRows.length, 1).setNumberFormat('@');
+    appendRange.setValues(scoreRows);
   }
 
-  // 3. Reconcile Summary Game Log + Career Leaderboard
-  syncSummaryAfterGamesChange_(ss, players);
+  // 3. Only extend Summary if a brand-new player joins (Summary is otherwise 100% formula-driven)
+  ensurePlayersInSummary_(ss, players);
 }
 
 function resolveFirstLeadIndex_(payload, playerCount) {
@@ -1432,11 +1421,8 @@ function deleteGame(payload) {
       i += count;
     }
 
-    // Delete game row from Games
+    // Delete game row from Games (Summary is 100% formula-driven and updates automatically)
     data.gamesSheet.deleteRow(meta.rowNumber);
-
-    // Reconcile Summary sheet
-    syncSummaryAfterGamesChange_(ss, []);
     SpreadsheetApp.flush();
 
     return {

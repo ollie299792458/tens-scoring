@@ -224,6 +224,10 @@ class MockSheet {
     this.grid.splice(rowIndex - 1, 0, this._makeInheritedRow(rowIndex));
   }
 
+  insertRowAfter(rowIndex) {
+    this.grid.splice(rowIndex, 0, this._makeInheritedRow(rowIndex + 1));
+  }
+
   insertRowsBefore(rowIndex, count) {
     const rows = [];
     for (let i = 0; i < count; i++) {
@@ -264,77 +268,61 @@ function createFixtureSpreadsheet() {
   const games = ss.addSheet('Games');
   const scores = ss.addSheet('Scores');
 
-  // Seed Summary (new schema: B=Date, C=Game ID, D=Format, E=Scoring, F=Winner, G=Winning Score, H+=Players)
+  // Seed Summary (reordered schema: Leaderboard B4:J16 above Game Log B19:S200)
   summary.getRange(2, 2).setValue('Tens (Contract Whist) — Career Summary').setBackground('#316A41');
-  summary.getRange(2, 2, 1, 17).merge();
-  summary.getRange(4, 2).setValue('Game Log').setBackground('#D1E7D3');
-  summary.getRange(4, 2, 1, 17).merge();
+  summary.getRange(2, 2, 1, 18).merge();
+
+  summary.getRange(4, 2).setValue('Player Career Leaderboard').setBackground('#D1E7D3');
+  summary.getRange(4, 2, 1, 9).merge();
+  const lbHeaders = ['Player', 'Games Played', 'Wins', 'Win Rate', 'Average Score', 'Highest Score', 'Lowest Score', 'Total Score', 'Bid Accuracy %'];
+  for (let i = 0; i < lbHeaders.length; i++) {
+    summary.getRange(5, 2 + i).setValue(lbHeaders[i]).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
+  }
+  const players = ['Jeremy', '思斯', 'Oliver', 'Hilary', 'Michael', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Luke', 'Katya'];
+  players.forEach((p, idx) => {
+    summary.getRange(6 + idx, 2).setValue(p);
+  });
+
+  summary.getRange(19, 2).setValue('Game Log').setBackground('#D1E7D3');
+  summary.getRange(19, 2, 1, 18).merge();
 
   const headers = [
-    'Date', 'Game ID', 'Format', 'Scoring', 'Winner', 'Winning Score',
+    'Date', 'Game ID', 'Format', 'Scoring', 'Status', 'Winner', 'Winning Score',
     'Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Katya', 'Luke'
   ];
   for (let i = 0; i < headers.length; i++) {
-    summary.getRange(5, 2 + i).setValue(headers[i]).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
+    summary.getRange(20, 2 + i).setValue(headers[i]).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
   }
 
-  // Seed 2 existing games in Summary rows 6-7
-  summary.getRange(6, 2, 1, 6).setValues([[new Date(Date.UTC(2026, 11, 26)), '20261226', '1-7-1', 'Quadratic', 'Oliver', 118]]);
-  summary.getRange(7, 2, 1, 6).setValues([[new Date(Date.UTC(2026, 11, 25)), '20261225', '10-1-10', 'Quadratic', 'Jeremy', 207]]);
-
-  summary.getRange(10, 2).setValue('Player Career Leaderboard');
-  summary.getRange(10, 2, 1, 9).merge();
-  const lbHeaders = ['Player', 'Games Played', 'Wins', 'Win Rate', 'Average Score', 'Highest Score', 'Lowest Score', 'Total Score', 'Bid Accuracy %'];
-  for (let i = 0; i < lbHeaders.length; i++) {
-    summary.getRange(11, 2 + i).setValue(lbHeaders[i]).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
+  // Seed formula-driven Game Log rows 21..30 (col G = Winner formula)
+  for (let r = 21; r <= 30; r++) {
+    summary.getRange(r, 7).setFormula(`=IF(C${r}="", "", "N/A")`);
+    summary.getRange(r, 8).setFormula(`=IF(C${r}="", "", 0)`);
   }
-  const players = ['Jeremy', '思斯', 'Oliver', 'Hilary', 'Orbay', 'Michael', 'Ellie', 'Sabrina', 'Octavia', 'Luke', 'Katya'];
-  players.forEach((p, idx) => {
-    summary.getRange(12 + idx, 2).setValue(p);
-  });
+  summary.getRange(21, 2, 1, 7).setValues([[new Date(Date.UTC(2026, 11, 26)), '20261226', '1-7-1', 'Quadratic', 'Complete', 'Oliver', 118]]);
+  summary.getRange(22, 2, 1, 7).setValues([[new Date(Date.UTC(2026, 11, 25)), '20261225', '10-1-10', 'Quadratic', 'Complete', 'Jeremy', 207]]);
 
-  // Seed Games (Row 1 header, Rows 2-3 existing games)
+  // Seed Games (oldest -> newest: Row 2 = 20261225, Row 3 = 20261226, Plain Text IDs)
   games.getRange(1, 1, 1, 7)
     .setValues([['game_id', 'date', 'scoring_system', 'format', 'player_count', 'rounds', 'notes']])
     .setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
   games.getRange(2, 1, 2, 7).setValues([
-    [20261226, new Date(Date.UTC(2026, 11, 26)), 'Quadratic', '1-7-1', 7, 13, ''],
-    [20261225, new Date(Date.UTC(2026, 11, 25)), 'Quadratic', '10-1-10', 5, 19, '']
+    ['20261225', new Date(Date.UTC(2026, 11, 25)), 'Quadratic', '10-1-10', 5, 19, ''],
+    ['20261226', new Date(Date.UTC(2026, 11, 26)), 'Quadratic', '1-7-1', 7, 13, '']
   ]);
+  games.getRange(2, 1, 2, 1).setNumberFormat('@');
 
-  // Seed Scores (Row 1 header with intentionally malformed H1 formula like user's export)
+  // Seed Scores (Row 1 header with full-column ARRAYFORMULA in H1)
   scores.getRange(1, 1, 1, 7)
     .setValues([['game_id', 'round_index', 'cards', 'player', 'bid', 'won', 'lead']])
     .setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold');
-  scores.getRange(1, 8).setFormula('={"score"; IF(A2:A1004="", "", TRUE)}');
+  scores.getRange(1, 8).setFormula(
+    '=ARRAYFORMULA(IF(ROW(A:A)=1, "score", IF((A:A="")+(E:E="")+(F:F=""), "", IF(VLOOKUP(TO_TEXT(A:A), {ARRAYFORMULA(TO_TEXT(Games!A:A)), Games!C:C}, 2, FALSE)="Linear", IF(E:E=F:F, 10+E:E, F:F), IF(E:E=F:F, 10+E:E^2, F:F-(F:F-E:E)^2)))))'
+  );
 
-  // Add real rows for 20261226 (7P 1-7-1 = 91 rows)
-  const g26Players = ['Jeremy', 'Oliver', 'Octavia', 'Hilary', 'Katya', 'Luke', '思斯'];
-  const g26Cards = [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
-  const g26Pairs = [
-    [[0,0],[0,0],[1,0],[0,0],[0,0],[0,0],[1,1]],
-    [[0,0],[1,0],[0,0],[1,1],[1,0],[2,1],[0,0]],
-    [[0,0],[1,0],[0,0],[0,0],[2,2],[1,1],[0,0]],
-    [[0,0],[2,2],[0,1],[0,0],[0,0],[1,1],[0,0]],
-    [[1,1],[2,2],[0,0],[1,0],[2,0],[1,1],[1,1]],
-    [[0,0],[1,1],[1,1],[1,2],[0,0],[0,0],[2,2]],
-    [[0,1],[0,0],[1,1],[4,3],[0,0],[1,1],[3,1]],
-    [[1,1],[0,0],[1,1],[1,2],[0,0],[0,1],[2,2]],
-    [[1,2],[1,1],[1,1],[0,0],[1,0],[0,0],[0,1]],
-    [[1,1],[0,0],[1,1],[1,1],[1,1],[0,0],[1,0]],
-    [[1,0],[0,0],[1,1],[1,1],[0,0],[0,0],[2,1]],
-    [[1,1],[0,0],[1,1],[0,0],[0,0],[1,0],[0,0]],
-    [[0,0],[0,0],[0,0],[0,0],[1,1],[0,0],[0,0]]
-  ];
   const scoreRows = [];
-  g26Cards.forEach((cards, ri) => {
-    g26Players.forEach((p, pi) => {
-      const [b, w] = g26Pairs[ri][pi];
-      scoreRows.push([20261226, ri + 1, cards, p, b, w, pi === (ri % 7) ? 1 : 0, 'Err:539']);
-    });
-  });
 
-  // Add real rows for 20261225 (5P 10-1-10 = 95 rows)
+  // 20261225 (5P 10-1-10 = 95 rows, rows 2..96 — oldest first)
   const g25Players = ['Michael', 'Jeremy', 'Hilary', 'Oliver', '思斯'];
   const g25Cards = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const g25Pairs = [
@@ -361,11 +349,37 @@ function createFixtureSpreadsheet() {
   g25Cards.forEach((cards, ri) => {
     g25Players.forEach((p, pi) => {
       const [b, w] = g25Pairs[ri][pi];
-      scoreRows.push([20261225, ri + 1, cards, p, b, w, pi === ((1 + ri) % 5) ? 1 : 0, 'Err:539']);
+      scoreRows.push(['20261225', ri + 1, cards, p, b, w, pi === ((1 + ri) % 5) ? 1 : 0, 'Err:539']);
+    });
+  });
+
+  // 20261226 (7P 1-7-1 = 91 rows, rows 97..187)
+  const g26Players = ['Jeremy', 'Oliver', 'Octavia', 'Hilary', 'Katya', 'Luke', '思斯'];
+  const g26Cards = [1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
+  const g26Pairs = [
+    [[0,0],[0,0],[1,0],[0,0],[0,0],[0,0],[1,1]],
+    [[0,0],[1,0],[0,0],[1,1],[1,0],[2,1],[0,0]],
+    [[0,0],[1,0],[0,0],[0,0],[2,2],[1,1],[0,0]],
+    [[0,0],[2,2],[0,1],[0,0],[0,0],[1,1],[0,0]],
+    [[1,1],[2,2],[0,0],[1,0],[2,0],[1,1],[1,1]],
+    [[0,0],[1,1],[1,1],[1,2],[0,0],[0,0],[2,2]],
+    [[0,1],[0,0],[1,1],[4,3],[0,0],[1,1],[3,1]],
+    [[1,1],[0,0],[1,1],[1,2],[0,0],[0,1],[2,2]],
+    [[1,2],[1,1],[1,1],[0,0],[1,0],[0,0],[0,1]],
+    [[1,1],[0,0],[1,1],[1,1],[1,1],[0,0],[1,0]],
+    [[1,0],[0,0],[1,1],[1,1],[0,0],[0,0],[2,1]],
+    [[1,1],[0,0],[1,1],[0,0],[0,0],[1,0],[0,0]],
+    [[0,0],[0,0],[0,0],[0,0],[1,1],[0,0],[0,0]]
+  ];
+  g26Cards.forEach((cards, ri) => {
+    g26Players.forEach((p, pi) => {
+      const [b, w] = g26Pairs[ri][pi];
+      scoreRows.push(['20261226', ri + 1, cards, p, b, w, pi === (ri % 7) ? 1 : 0, 'Err:539']);
     });
   });
 
   scores.getRange(2, 1, scoreRows.length, 8).setValues(scoreRows);
+  scores.getRange(2, 1, scoreRows.length, 1).setNumberFormat('@');
   return ss;
 }
 
@@ -519,7 +533,7 @@ test('Index.html script parses cleanly, respects Dealer Hook exemption & modal c
   assert.match(html, /<meta charset="utf-8">/i);
 });
 
-test('Index.html mock seed matches ALL 11 Excel games and Bid Accuracy % values', async () => {
+test('Index.html mock seed matches ALL 12 Excel games, Bid Accuracy % & completed-only Leaderboard', async () => {
   const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
   const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
   assert.ok(scriptMatch);
@@ -556,7 +570,10 @@ test('Index.html mock seed matches ALL 11 Excel games and Bid Accuracy % values'
   const appData = sandbox.__testApi.buildAppDataFromMockDb(db);
   const byId = Object.fromEntries(db.games.map((g) => [g.gameId, g]));
 
-  assert.equal(db.games.length, 11);
+  assert.equal(db.games.length, 12);
+  assert.equal(db.games[0].gameId, '20261228');
+  assert.deepEqual(Array.from(byId['20261228'].totals.scores), [161, 170, 113, 123, 130]);
+  assert.equal(byId['20261228'].winner, 'Michael');
   assert.deepEqual(Array.from(byId['20261226'].totals.scores), [104, 118, 116, 96, 100, 103, 96]);
   assert.equal(byId['20261226'].winner, 'Oliver');
   assert.deepEqual(Array.from(byId['20261225'].totals.scores), [132, 207, 185, 106, 186]);
@@ -580,37 +597,96 @@ test('Index.html mock seed matches ALL 11 Excel games and Bid Accuracy % values'
   assert.deepEqual(Array.from(byId['20180729'].totals.scores), [161, 175, 170, 155, 109]);
   assert.equal(byId['20180729'].winner, 'Jeremy');
 
-  // Verify Bid Accuracy % matches Excel export exactly
+  // Verify Bid Accuracy % matches updated Excel export (12 games)
   const lbByPlayer = Object.fromEntries(appData.leaderboard.map((p) => [p.player, p]));
   assert.equal((lbByPlayer['Octavia'].bidAccuracy * 100).toFixed(1), '84.6');
   assert.equal((lbByPlayer['Luke'].bidAccuracy * 100).toFixed(1), '76.9');
   assert.equal((lbByPlayer['Katya'].bidAccuracy * 100).toFixed(1), '76.9');
-  assert.equal((lbByPlayer['Jeremy'].bidAccuracy * 100).toFixed(1), '76.4');
-  assert.equal((lbByPlayer['Hilary'].bidAccuracy * 100).toFixed(1), '70.9');
-  assert.equal((lbByPlayer['思斯'].bidAccuracy * 100).toFixed(1), '67.0');
+  assert.equal((lbByPlayer['Jeremy'].bidAccuracy * 100).toFixed(1), '73.3');
+  assert.equal((lbByPlayer['Hilary'].bidAccuracy * 100).toFixed(1), '69.6');
+  assert.equal((lbByPlayer['思斯'].bidAccuracy * 100).toFixed(1), '67.1');
   assert.equal((lbByPlayer['Orbay'].bidAccuracy * 100).toFixed(1), '65.8');
-  assert.equal((lbByPlayer['Michael'].bidAccuracy * 100).toFixed(1), '62.5');
-  assert.equal((lbByPlayer['Oliver'].bidAccuracy * 100).toFixed(1), '61.6');
+  assert.equal((lbByPlayer['Michael'].bidAccuracy * 100).toFixed(1), '64.3');
+  assert.equal((lbByPlayer['Oliver'].bidAccuracy * 100).toFixed(1), '61.3');
   assert.equal((lbByPlayer['Ellie'].bidAccuracy * 100).toFixed(1), '60.5');
   assert.equal((lbByPlayer['Sabrina'].bidAccuracy * 100).toFixed(1), '55.3');
+
+  // Adding an in-progress game must NOT skew gamesPlayed/wins/avgScore/lowScore
+  const oliverBefore = lbByPlayer['Oliver'];
+  const wip = JSON.parse(JSON.stringify(byId['20261228']));
+  wip.gameId = '20261229';
+  wip.tabName = '20261229';
+  wip.rounds[18].bids = wip.rounds[18].bids.map(() => null);
+  wip.rounds[18].wons = wip.rounds[18].wons.map(() => null);
+  db.games.unshift(wip);
+  const appDataWithWip = sandbox.__testApi.buildAppDataFromMockDb(db);
+  const oliverAfter = appDataWithWip.leaderboard.find((p) => p.player === 'Oliver');
+  assert.equal(oliverAfter.gamesPlayed, oliverBefore.gamesPlayed);
+  assert.equal(oliverAfter.wins, oliverBefore.wins);
+  assert.equal(oliverAfter.avgScore, oliverBefore.avgScore);
+  assert.equal(oliverAfter.lowScore, oliverBefore.lowScore);
 });
 
-test('Code.gs 3-sheet CRUD, 7P & 52P games, deleteGame, Err:539 resilience & Summary sync', () => {
+test('Code.gs append-only CRUD, newest-first reads, completed-only Leaderboard, brand-new player Summary extension & 52P', () => {
   const ss = createFixtureSpreadsheet();
   installGlobals(ss);
 
   const summary = ss.getSheetByName('Summary');
   const games = ss.getSheetByName('Games');
   const scores = ss.getSheetByName('Scores');
+  const origH1Formula = scores.getRange(1, 8).getFormula();
 
-  // 0. getAppData stays resilient even with Err:539 in Scores!H
+  // 0. getAppData returns games newest-first and stays resilient even with Err:539 in Scores!H
   const initial = backend.getAppData();
   assert.equal(initial.games.length, 2);
+  assert.deepEqual(initial.games.map((g) => g.gameId), ['20261226', '20261225']);
   const octavia = initial.leaderboard.find((p) => p.player === 'Octavia');
   assert.equal((octavia.bidAccuracy * 100).toFixed(1), '84.6');
   assert.ok(Number.isFinite(octavia.avgScore));
+  const oliverInitial = initial.leaderboard.find((p) => p.player === 'Oliver');
+  assert.equal(oliverInitial.gamesPlayed, 2);
 
-  // 1. Create a 7-player 1-7-1 game with a brand-new player (Alex) on duplicate date 2026-12-26 -> 20261226-2
+  // 1. Create a game with EXISTING players only -> appends at bottom, NEVER touches Summary or H1/H
+  const summarySnapshotBefore = JSON.stringify(summary.grid);
+  const existingCreated = backend.createGame({
+    dateStr: '2026-12-27',
+    players: ['Oliver', '思斯', 'Jeremy'],
+    direction: 'down-up',
+    maxCards: 3,
+    scoringSystem: 'Quadratic',
+    firstLeadIndex: 1
+  });
+  assert.equal(existingCreated.gameId, '20261227');
+  assert.equal(existingCreated.game.totalRounds, 5);
+  assert.equal(games.getRange(2, 1).getValue(), '20261225'); // existing row 2 untouched
+  assert.equal(games.getRange(3, 1).getValue(), '20261226'); // existing row 3 untouched
+  assert.equal(games.getRange(4, 1).getValue(), '20261227'); // appended at bottom!
+  assert.equal(typeof games.getRange(4, 1).getValue(), 'string');
+  assert.equal(games.getRange(4, 1).getNumberFormat(), '@');
+  assert.equal(scores.getRange(1, 8).getFormula(), origH1Formula); // H1 NEVER overwritten
+  assert.equal(scores.getRange(2, 1).getValue(), '20261225');
+  assert.equal(scores.getRange(187, 1).getValue(), '20261226');
+  assert.equal(scores.getRange(188, 1).getValue(), '20261227'); // 3P * 5R = 15 rows appended (188..202)
+  assert.equal(scores.getRange(202, 1).getValue(), '20261227');
+  assert.equal(scores.getRange(188, 1).getNumberFormat(), '@');
+  assert.equal(scores.getRange(188, 8).getValue(), ''); // Col H completely empty
+  assert.equal(JSON.stringify(summary.grid), summarySnapshotBefore); // Summary untouched!
+
+  // In-progress game must NOT skew Career Leaderboard game stats
+  const afterWip = backend.getAppData();
+  assert.deepEqual(afterWip.games.map((g) => g.gameId), ['20261227', '20261226', '20261225']);
+  const oliverAfterWip = afterWip.leaderboard.find((p) => p.player === 'Oliver');
+  assert.equal(oliverAfterWip.gamesPlayed, 2);
+  assert.equal(oliverAfterWip.lowScore, oliverInitial.lowScore);
+
+  // deleteGame removes 20261227 from Scores & Games, leaves Summary untouched
+  const delExisting = backend.deleteGame({ gameId: '20261227' });
+  assert.equal(delExisting.ok, true);
+  assert.equal(games.getLastRow(), 3);
+  assert.equal(scores.getLastRow(), 187);
+  assert.equal(JSON.stringify(summary.grid), summarySnapshotBefore);
+
+  // 2. Create a 7-player 1-7-1 game with a BRAND-NEW player (Alex) on duplicate date 2026-12-26 -> 20261226-2
   const created7 = backend.createGame({
     dateStr: '2026-12-26',
     players: ['Oliver', '思斯', 'Jeremy', 'Hilary', 'Octavia', 'Luke', 'Alex'],
@@ -625,28 +701,30 @@ test('Code.gs 3-sheet CRUD, 7P & 52P games, deleteGame, Err:539 resilience & Sum
   assert.equal(created7.game.firstLeadIndex, 2);
   assert.equal(created7.game.firstDealerIndex, 1);
 
-  // Scores!H1 repaired to open-ended ARRAYFORMULA
-  assert.match(scores.getRange(1, 8).getFormula(), /ARRAYFORMULA/);
-  assert.match(scores.getRange(1, 8).getFormula(), /A2:A=""/);
+  // Scores!H1 untouched & rows appended at bottom (188..278)
+  assert.equal(scores.getRange(1, 8).getFormula(), origH1Formula);
+  assert.equal(scores.getRange(187, 1).getValue(), '20261226');
+  assert.equal(scores.getRange(188, 1).getValue(), '20261226-2');
+  assert.equal(scores.getRange(278, 1).getValue(), '20261226-2');
+  assert.equal(scores.getRange(188, 1).getBackground(), '#FFFFFF');
+  assert.equal(scores.getRange(188, 8).getValue(), '');
+  assert.equal(games.getRange(4, 1).getValue(), '20261226-2');
+  assert.equal(games.getRange(4, 4).getValue(), '1-7-1');
+  assert.equal(games.getRange(4, 5).getValue(), 7);
+  assert.equal(games.getRange(4, 6).getValue(), 13);
 
-  // 7P * 13R = 91 rows inserted at Row 2 of Scores, Row 2 background reset
-  assert.equal(scores.getRange(2, 1).getValue(), '20261226-2');
-  assert.equal(scores.getRange(92, 1).getValue(), '20261226-2');
-  assert.equal(scores.getRange(93, 1).getValue(), 20261226);
-  assert.equal(scores.getRange(2, 1).getBackground(), '#FFFFFF');
-  assert.equal(games.getRange(2, 1).getBackground(), '#FFFFFF');
-  assert.equal(games.getRange(2, 4).getValue(), '1-7-1');
-  assert.equal(games.getRange(2, 5).getValue(), 7);
-  assert.equal(games.getRange(2, 6).getValue(), 13);
+  // Summary extended for Alex: inserted at row 17 in Leaderboard, shifting Game Log header to row 21, Alex at col T (20)
+  assert.equal(summary.getRange(17, 2).getValue(), 'Alex');
+  assert.equal(summary.getRange(21, 20).getValue(), 'Alex');
+  assert.equal(summary.merges.find((m) => m.row === 2 && m.startCol === 2).endCol, 20);
+  assert.equal(summary.merges.find((m) => m.row === 20 && m.startCol === 2).endCol, 20);
+  assert.match(summary.getRange(22, 7).getFormula(), /\$I\$21:\$T\$21/);
+  assert.match(summary.getRange(22, 8).getFormula(), /MAX\(I22:T22\)/);
+  assert.match(summary.getRange(6, 3).getFormula(), /\$F\$22:\$F="Complete"/);
+  assert.match(summary.getRange(6, 3).getFormula(), /\$I\$22:\$T/);
+  assert.match(summary.getRange(17, 10).getFormula(), /SUMPRODUCT/); // Bid Accuracy %
 
-  // Summary updated: Alex added at col S (19), B2/B4 merges extended, Leaderboard shifted to row 11
-  assert.equal(summary.getRange(5, 19).getValue(), 'Alex');
-  assert.equal(summary.merges.find((m) => m.row === 2 && m.startCol === 2).endCol, 19);
-  assert.equal(summary.getRange(6, 3).getFormula(), '=Games!A2');
-  assert.equal(summary.getRange(6, 2).getBackground(), '#F6FAF3');
-  assert.match(summary.getRange(13, 10).getFormula(), /SUMPRODUCT/); // Bid Accuracy %
-
-  // 2. saveRound writes ONLY cols E:F, never touching H
+  // 3. saveRound writes ONLY cols E:F, never touching H
   const saved = backend.saveRound({
     gameId: '20261226-2',
     roundIndex: 0,
@@ -654,33 +732,34 @@ test('Code.gs 3-sheet CRUD, 7P & 52P games, deleteGame, Err:539 resilience & Sum
     wons: [0, 0, 1, 0, 0, 0, 0]
   });
   assert.equal(saved.ok, true);
-  assert.equal(scores.getRange(4, 5).getValue(), 1); // Jeremy bid
-  assert.equal(scores.getRange(4, 6).getValue(), 1); // Jeremy won
-  assert.equal(scores.getRange(2, 8).getValue(), ''); // Col H left untouched for ARRAYFORMULA
+  assert.equal(scores.getRange(190, 5).getValue(), 1); // R1 Jeremy bid (188=Oliver, 189=思斯, 190=Jeremy)
+  assert.equal(scores.getRange(190, 6).getValue(), 1); // R1 Jeremy won
+  assert.equal(scores.getRange(188, 8).getValue(), ''); // Col H left untouched for ARRAYFORMULA
 
-  // 3. updateFirstLead rotates col G
+  // 4. updateFirstLead rotates col G
   backend.updateFirstLead({ gameId: '20261226-2', firstLeadIndex: 0 });
-  assert.equal(scores.getRange(2, 7).getValue(), 1); // R1 Oliver leads
-  assert.equal(scores.getRange(4, 7).getValue(), 0); // R1 Jeremy does not lead
+  assert.equal(scores.getRange(188, 7).getValue(), 1); // R1 Oliver leads
+  assert.equal(scores.getRange(190, 7).getValue(), 0); // R1 Jeremy does not lead
 
-  // 4. addGameNote appends to Games!G
+  // 5. addGameNote appends to Games!G
   const noted = backend.addGameNote({ gameId: '20261226-2', note: 'Alex played great!' });
   assert.deepEqual(Array.from(noted.game.notes), ['- Alex played great!']);
 
-  // 5. Reject deleting system sheets and completed games
+  // 6. Reject deleting system sheets and completed games
   assert.throws(() => backend.deleteGame('Summary'), /system sheet/i);
   assert.throws(() => backend.deleteGame('Games'), /system sheet/i);
   assert.throws(() => backend.deleteGame('Scores'), /system sheet/i);
   assert.throws(() => backend.deleteGame('20261226'), /Completed games cannot be deleted/i);
 
-  // 6. Delete unfinished game 20261226-2
+  // 7. Delete unfinished game 20261226-2
   const delRes = backend.deleteGame({ gameId: '20261226-2' });
   assert.equal(delRes.ok, true);
-  assert.equal(games.getRange(2, 1).getValue(), 20261226);
-  assert.equal(scores.getRange(2, 1).getValue(), 20261226);
+  assert.equal(games.getLastRow(), 3);
+  assert.equal(scores.getLastRow(), 187);
+  assert.equal(games.getRange(3, 1).getValue(), '20261226');
   assert.equal(delRes.appData.activeGames.length, 0);
 
-  // 7. Create a 52-player game (format '1', 1 round, 52 rows)
+  // 8. Create a 52-player game (format '1', 1 round, 52 rows appended at bottom: 188..239)
   const p52 = Array.from({ length: 52 }, (_, i) => `P${i + 1}`);
   const created52 = backend.createGame({
     dateStr: '2026-12-27',
@@ -693,9 +772,10 @@ test('Code.gs 3-sheet CRUD, 7P & 52P games, deleteGame, Err:539 resilience & Sum
   assert.equal(created52.game.playerCount, 52);
   assert.equal(created52.game.totalRounds, 1);
   assert.equal(created52.game.scoringSystem, 'Linear');
-  assert.equal(scores.getRange(2, 1).getValue(), '20261227');
-  assert.equal(scores.getRange(53, 1).getValue(), '20261227');
-  assert.equal(scores.getRange(54, 1).getValue(), 20261226);
+  assert.equal(scores.getRange(187, 1).getValue(), '20261226');
+  assert.equal(scores.getRange(188, 1).getValue(), '20261227');
+  assert.equal(scores.getRange(239, 1).getValue(), '20261227');
+  assert.equal(scores.getLastRow(), 239);
 });
 
 test('Code.gs importGame imports 7P 1-7-1 with notes in a single batch', () => {
@@ -951,4 +1031,126 @@ test('Index.html multi-round drafts, New Game/Import persistence, and race-safe 
 
   assert.equal(api.state.syncStatus, 'saved');
   assert.equal(api.loadRoundDraftLocal(gameCopy.tabName, 0), null);
+});
+
+test('Phase 3: computeCallToWinRange, playCounts persistence, prefillWonsIfEmpty & no Dealer Hook copy', () => {
+  const html = fs.readFileSync(INDEX_HTML_PATH, 'utf8');
+  const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
+  assert.ok(scriptMatch);
+
+  // Zero user-facing "Dealer hook" / "Dealer Hook" or ">Need " strings (inline comments excluded)
+  const uiLines = html.split('\n').map((l) => l.replace(/\/\/.*$/, ''));
+  assert.equal(uiLines.some((l) => /dealer\s+hook/i.test(l)), false, 'No Dealer Hook UI strings allowed');
+  assert.equal(uiLines.some((l) => />Need\s/.test(l)), false, 'Use "Called" instead of "Need" in Play UI');
+
+  const storage = new Map();
+  const instrumented = scriptMatch[1].replace(
+    '// Boot\n  refreshAppData();',
+    'globalThis.__testApi = { state, createSeedDatabase, computePriorTotals, computeCallToWinRange, getEqualizingBidForTarget, saveRoundDraftLocal, loadRoundDraftLocal, prefillWonsIfEmpty, selectRound, syncPlayCountsFromWons, syncSinglePlayCountFromWon };'
+  );
+  const sandbox = {
+    window: { scrollTo: () => {} },
+    localStorage: {
+      getItem: (k) => storage.get(k) ?? null,
+      setItem: (k, v) => storage.set(k, String(v)),
+      removeItem: (k) => storage.delete(k),
+      get length() { return storage.size; },
+      key: (i) => Array.from(storage.keys())[i] ?? null
+    },
+    document: {
+      visibilityState: 'visible',
+      getElementById: () => ({ innerHTML: '', className: '' }),
+      addEventListener: () => {},
+      querySelector: () => null,
+      querySelectorAll: () => []
+    },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console
+  };
+  sandbox.window.localStorage = sandbox.localStorage;
+  sandbox.window.document = sandbox.document;
+  vm.runInNewContext(instrumented, sandbox);
+  const api = sandbox.__testApi;
+
+  const db = api.createSeedDatabase();
+  const g28 = db.games.find((g) => g.gameId === '20261228'); // players: 思斯, Michael, Oliver, Jeremy, Hilary
+
+  // R14 (index 13) has 6 rounds left -> null
+  assert.equal(api.computeCallToWinRange(g28, 13, 0, [null, null, null, null, null]), null);
+
+  // R15 (index 14) has 5 rounds left -> fade starts
+  const r15Prior = api.computePriorTotals(g28, 14);
+  const r15Range = api.computeCallToWinRange(g28, 14, 0, [null, null, null, null, null], r15Prior);
+  assert.ok(r15Range);
+  assert.equal(r15Range.roundsLeft, 5);
+  assert.match(r15Range.label, /^To win:/);
+
+  // R19 (index 18) has 1 round left. Prior totals: [161, 156, 120, 120, 130], leader = 思斯 (idx 0, 161)
+  const r19Prior = api.computePriorTotals(g28, 18);
+  assert.deepEqual(Array.from(r19Prior), [161, 156, 120, 120, 130]);
+  assert.equal(api.computeCallToWinRange(g28, 18, 0, [null, null, null, null, null], r19Prior), null); // leader
+
+  // Michael (deficit 5 -> netNeed 6): leader unbid -> assumes bid 0 (+10 pts) => maxNeed = 16 => bid 3 (19 pts)
+  const mUnbid = api.computeCallToWinRange(g28, 18, 1, [null, null, null, null, null], r19Prior);
+  assert.equal(mUnbid.roundsLeft, 1);
+  assert.equal(mUnbid.leaderUnbid, true);
+  assert.equal(mUnbid.minBid, 0); // 10 >= 6
+  assert.equal(mUnbid.maxBid, 3); // 10 + 9 = 19 >= 16
+  assert.equal(mUnbid.label, 'To win: 0–3');
+
+  // When leader 思斯 bids 2 (+14 pts), Michael maxNeed = 20 => bid 4 (26 pts)
+  const mBid2 = api.computeCallToWinRange(g28, 18, 1, [2, null, null, null, null], r19Prior);
+  assert.equal(mBid2.leaderUnbid, false);
+  assert.equal(mBid2.minBid, 0);
+  assert.equal(mBid2.maxBid, 4);
+  assert.equal(mBid2.label, 'To win: 0–4');
+
+  // Linear variant check: deficit 5, leader unbid (+10), Michael needs 6 (bid 0 = 10) .. 16 (bid 6 = 16)
+  const g28Lin = JSON.parse(JSON.stringify(g28));
+  g28Lin.scoringSystem = 'Linear';
+  const mLin = api.computeCallToWinRange(g28Lin, 18, 1, [null, null, null, null, null], r19Prior);
+  assert.equal(mLin.minBid, 0);
+  assert.equal(mLin.maxBid, 6);
+
+  // Equalizing bid helper
+  assert.equal(api.getEqualizingBidForTarget(10, [2, 2, 2, 2, null], 4), 2);
+  assert.equal(api.getEqualizingBidForTarget(1, [0, 0, null], 2), null);
+
+  // playCounts & trickHistory persistence
+  api.saveRoundDraftLocal('G_PLAY', 2, [1, 2, 1], [null, null, null], [1, 0, 2], [0, 2, 2]);
+  const loaded = api.loadRoundDraftLocal('G_PLAY', 2);
+  assert.deepEqual(Array.from(loaded.playCounts), [1, 0, 2]);
+  assert.deepEqual(Array.from(loaded.trickHistory), [0, 2, 2]);
+
+  // prefillWonsIfEmpty: from bids when Play = 0; from playCounts when Play > 0; never clobbers manual won edits
+  api.state.currentGame = g28;
+  api.state.currentRoundIndex = 18;
+  api.state.draftBids = [2, 2, 2, 1, 2];
+  api.state.draftWons = [null, null, null, null, null];
+  api.state.playCounts = [0, 0, 0, 0, 0];
+  assert.equal(api.prefillWonsIfEmpty(false), true);
+  assert.equal(api.state.wonPrefillSource, 'bids');
+  assert.deepEqual(Array.from(api.state.draftWons), [2, 2, 2, 1, 2]);
+
+  // Manual edit should NOT be overwritten by non-forced tab switch
+  api.state.draftWons = [3, 2, 2, 1, 2];
+  api.state.playCounts = [1, 3, 2, 2, 2];
+  assert.equal(api.prefillWonsIfEmpty(false), false);
+  assert.deepEqual(Array.from(api.state.draftWons), [3, 2, 2, 1, 2]);
+
+  // Finish Round (forceFromPlay=true) DOES copy playCounts when > 0
+  assert.equal(api.prefillWonsIfEmpty(true), true);
+  assert.equal(api.state.wonPrefillSource, 'play');
+  assert.deepEqual(Array.from(api.state.draftWons), [1, 3, 2, 2, 2]);
+
+  // Opening a round with existing wons (no local draft) syncs playCounts from wons
+  api.selectRound(17, 'play', true);
+  assert.deepEqual(Array.from(api.state.playCounts), Array.from(g28.rounds[17].wons));
+
+  // Updating a single player's won count syncs playCounts and prunes trickHistory
+  api.state.trickHistory = [0, 0, 1, 0, 2];
+  api.syncSinglePlayCountFromWon(0, 1);
+  assert.equal(api.state.playCounts[0], 1);
+  assert.deepEqual(Array.from(api.state.trickHistory), [0, 1, 2]);
 });

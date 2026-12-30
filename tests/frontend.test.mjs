@@ -22,7 +22,7 @@ function createFrontendHarness() {
 
   const instrumented = scriptMatch[1].replace(
     '// Boot\n  refreshAppData();',
-    'globalThis.__app = { state, Api, render, refreshAppData, openGame, selectRound, submitNewGame, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
+    'globalThis.__app = { state, Api, render, refreshAppData, openGame, selectRound, submitNewGame, getRoundDirectionArrow, formatRoundDropdownLabel, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
   );
 
   const document = {
@@ -371,4 +371,112 @@ test('FE-28: Paper Sheet Import parses pairs, prose JSON, clamps format & flags 
   assert.equal(analysis.warnings.length, 2);
   assert.match(analysis.warnings[0].text, /equals cards dealt/);
   assert.match(analysis.warnings[1].text, /sum to 5/);
+});
+
+// ---------------------------------------------------------------------------
+// Feedback Polish: New Game Leads, Spinners, Blue Last Trick, Dropdown & Calls Summary
+// ---------------------------------------------------------------------------
+
+test('FE-31..FE-35: New Game lead picker, direction arrow dropdown, calls line, blue last trick & spinners', async () => {
+  const h = createFrontendHarness();
+  const db = h.app.createSeedDatabase();
+  h.app.state.appData = h.app.buildAppDataFromMockDb(db);
+  h.app.state.loading = false;
+
+  // 1. New Game Setup: set-first-lead persists & follows player across move-player
+  h.click('go-new-game');
+  ['Oliver', '思斯', 'Jeremy', 'Hilary', 'Michael'].forEach((n) => h.click('toggle-player', { 'data-name': n }));
+  h.click('set-first-lead', { 'data-idx': 2 }); // Jeremy
+  assert.equal(h.app.state.newGame.firstLeadIndex, 2);
+  assert.equal(h.app.loadNewGameDraftLocal().firstLeadIndex, 2);
+  assert.match(h.root.innerHTML, /lead-select-btn active[^>]*data-idx="2"[^>]*>✓ Leads</);
+
+  h.click('move-player', { 'data-idx': 2, 'data-dir': -1 }); // move Jeremy up to idx 1
+  assert.equal(h.app.state.newGame.players[1], 'Jeremy');
+  assert.equal(h.app.state.newGame.firstLeadIndex, 1);
+
+  // Removing player before lead shifts index cleanly
+  h.click('toggle-player', { 'data-name': 'Oliver' });
+  assert.equal(h.app.state.newGame.players[0], 'Jeremy');
+  assert.equal(h.app.state.newGame.firstLeadIndex, 0);
+
+  // 2. Round direction arrows & dropdown label ("8 ↓ to Jeremy") + grid icon
+  const g28 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  assert.equal(h.app.getRoundDirectionArrow(g28, 0), '↓');  // 10 -> 9
+  assert.equal(h.app.getRoundDirectionArrow(g28, 2), '↓');  // 8 -> 7
+  assert.equal(h.app.getRoundDirectionArrow(g28, 9), '');   // 1 pivot
+  assert.equal(h.app.getRoundDirectionArrow(g28, 10), '↑'); // 2 -> 3
+  assert.equal(h.app.getRoundDirectionArrow(g28, 18), '↑'); // 10 (from 9)
+  assert.equal(h.app.formatRoundDropdownLabel(g28, 0), '↓ 10 to 思斯');
+  assert.equal(h.app.formatRoundDropdownLabel(g28, 2), '↓ 8 to Oliver');
+
+  const g26 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261226'))); // 1-7-1
+  assert.equal(h.app.getRoundDirectionArrow(g26, 0), '↑');  // 1 -> 2
+  assert.equal(h.app.getRoundDirectionArrow(g26, 6), '');   // 7 peak pivot
+  assert.equal(h.app.getRoundDirectionArrow(g26, 7), '↓');  // 6 -> 5
+
+  // 3. Bidding summary line adds each player's call in .sticky-hud
+  g28.rounds[0].bids = [null, null, null, null, null];
+  g28.rounds[0].wons = [null, null, null, null, null];
+  g28.rounds[0].scores = [0, 0, 0, 0, 0];
+  h.app.state.currentGame = g28;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'round';
+  h.app.selectRound(0, 'bid', true);
+  h.app.render();
+
+  assert.match(h.root.innerHTML, /↓ 10 to 思斯/);
+  assert.match(h.root.innerHTML, /<svg width="14" height="14"/);
+  assert.doesNotMatch(h.root.innerHTML, /hud-calls-line/);
+
+  h.click('set-bid', { 'data-p': 0, 'data-v': 3 });
+  assert.match(h.root.innerHTML, /hud-calls-line.*思斯.*3/);
+  h.click('set-bid', { 'data-p': 1, 'data-v': 2 });
+  assert.match(h.root.innerHTML, /hud-calls-line.*思斯.*3.*Michael.*2/);
+
+  // 4. 2. Play blue last-trick highlight + Undo moves highlight + press pop class
+  h.app.selectRound(0, 'play', true);
+  h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /is-last-trick/);
+
+  h.click('play-add', { 'data-p': 0 });
+  assert.match(h.root.innerHTML, /is-last-trick is-pop/);
+  h.click('play-add', { 'data-p': 2 });
+  // Only one player should have is-last-trick
+  assert.equal((h.root.innerHTML.match(/is-last-trick/g) || []).length, 1);
+  assert.equal(h.app.state.trickHistory[h.app.state.trickHistory.length - 1], 2);
+
+  h.click('play-undo');
+  assert.equal(h.app.state.trickHistory[h.app.state.trickHistory.length - 1], 0);
+  assert.equal((h.root.innerHTML.match(/is-last-trick/g) || []).length, 1);
+
+  // 5. Spinners rendered on synchronous Sheets actions while RPC is in flight
+  let resolveRpc;
+  h.app.Api.call = () => new Promise((r) => { resolveRpc = r; });
+
+  // submit-new-game spinner
+  h.app.state.view = 'newGame';
+  h.app.submitNewGame();
+  assert.match(h.root.innerHTML, /spinner.*Creating game…/);
+  resolveRpc({ gameId: 'T1', tabName: 'T1', game: g28 });
+  await h.flushMicrotasks();
+
+  // apply-first-lead spinner keeps modal open while updating
+  h.app.state.currentGame = g28;
+  h.app.state.view = 'game';
+  h.app.state.dealerPickerOpen = true;
+  h.click('apply-first-lead', { 'data-idx': 1 });
+  assert.equal(h.app.state.dealerPickerOpen, true);
+  assert.match(h.root.innerHTML, /spinner.*Updating…/);
+  resolveRpc({ ok: true, game: g28 });
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.dealerPickerOpen, false);
+
+  // add-note spinner
+  h.app.state.gameSubView = 'scorecard';
+  h.input('note-input', 'Great hand');
+  h.click('add-note');
+  assert.match(h.root.innerHTML, /data-action="add-note" disabled>.*spinner/);
+  resolveRpc({ ok: true, game: g28 });
+  await h.flushMicrotasks();
 });

@@ -22,7 +22,7 @@ function createFrontendHarness() {
 
   const instrumented = scriptMatch[1].replace(
     '// Boot\n  refreshAppData();',
-    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, getReviewNumberWindow, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
+    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, getReviewLayoutMetrics, getReviewNumberWindow, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
   );
 
   let scrollCalls = [];
@@ -325,7 +325,8 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   assert.match(h.root.innerHTML, /Tricks 3\/10/);
   h.click('play-undo');
   assert.deepEqual(Array.from(h.app.state.playCounts), [2, 0, 0, 0, 0]);
-  assert.match(h.root.innerHTML, /✓ Called 2/);
+  assert.match(h.root.innerHTML, /pill-green">Called 2</);
+  assert.doesNotMatch(h.root.innerHTML, /✓ Called/);
 
   // Reaching 10/10 disables +1 and player cards and blocks over-counting
   for (let i = 0; i < 8; i++) h.click('play-add', { 'data-p': 2 });
@@ -335,15 +336,28 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   h.click('play-add', { 'data-p': 2 }); // blocked by handler guard
   assert.deepEqual(Array.from(h.app.state.playCounts), [2, 0, 8, 0, 0]);
 
-  // Auto-fill >=40px buttons filling available width & fixed 3-col Review alignment filling middle space
-  assert.match(h.html, /\.num-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(40px,\s*1fr\)\)/);
-  assert.match(h.html, /\.review-btn-grid\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
+  // Uniform 40x40 square buttons & count boxes across all 3 tabs + aligned Review grids
+  assert.match(h.html, /\.num-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*40px\)[^}]*gap:\s*4px/);
+  assert.match(h.html, /\.play-count-box\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;/);
+  assert.match(h.html, /\.play-step-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;/);
+  assert.match(h.html, /\.play-add-btn\s*\{[^}]*width:\s*40px;[^}]*height:\s*40px;/);
+  assert.match(h.html, /\.review-btn-grid\s*\{[^}]*justify-content:\s*start/);
+  assert.doesNotMatch(h.html, /\.review-btn-grid\s*\{[^}]*grid-template-columns:\s*repeat\(6/);
+  assert.match(h.html, /\.review-overflow-grid\s*\{[^}]*justify-content:\s*start/);
   assert.match(h.html, /\.review-card-row\s*\{[^}]*grid-template-columns:\s*104px 1fr 48px/);
   assert.match(h.html, /\.review-card-left\s*\{[^}]*overflow:\s*hidden/);
   assert.match(h.html, /\.review-sub\s*\{[^}]*flex-wrap:\s*nowrap/);
   assert.doesNotMatch(h.html, /\.review-expanded-grid/);
 
-  // Finish Round -> copies playCounts to draftWons with Pre-filled from Play banner & aligned review button grids
+  // Responsive layout metrics: true 40x40 square buttons, 4px gap, exact grid-aligned offsets
+  const norm = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(norm(h.app.getReviewLayoutMetrics(360)), { row1Cols: 4, fullRowCols: 7, btnWidth: 40, gap: 4, row1Start: 90, leftExtra: 2, rightExtra: 1 });
+  assert.deepEqual(norm(h.app.getReviewLayoutMetrics(375)), { row1Cols: 4, fullRowCols: 7, btnWidth: 40, gap: 4, row1Start: 90, leftExtra: 2, rightExtra: 1 });
+  assert.deepEqual(norm(h.app.getReviewLayoutMetrics(390)), { row1Cols: 5, fullRowCols: 8, btnWidth: 40, gap: 4, row1Start: 90, leftExtra: 2, rightExtra: 1 });
+  assert.deepEqual(norm(h.app.getReviewLayoutMetrics(412)), { row1Cols: 5, fullRowCols: 8, btnWidth: 40, gap: 4, row1Start: 90, leftExtra: 2, rightExtra: 1 });
+  assert.deepEqual(norm(h.app.getReviewLayoutMetrics(520)), { row1Cols: 6, fullRowCols: 10, btnWidth: 40, gap: 4, row1Start: 112, leftExtra: 2, rightExtra: 2 });
+
+  // Finish Round -> copies playCounts to draftWons with aligned review button grids
   h.click('finish-play-round');
   assert.equal(h.app.state.phase, 'won');
   assert.equal(h.app.state.wonPrefillSource, 'play');
@@ -357,19 +371,24 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   assert.doesNotMatch(h.root.innerHTML, /is-preselected/); // from Play, not preselected bids
   assert.match(h.root.innerHTML, /Save &amp; Next Round Bidding →/);
 
-  // Window helper edge cases: collapsed shows 5-number window; expanded returns full 0..k order
-  const norm = (x) => JSON.parse(JSON.stringify(x));
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 2, false)), { values: [0, 1, 2, 3, 4, 5], isTruncated: false, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 0, false)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 2, false)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, false)), { values: [3, 4, 5, 6, 7], isTruncated: true, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 9, false)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 10, false)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
-  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, true)), { values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], isTruncated: false, canCollapse: true });
+  // Window helper edge cases: row1Cols = 6 (default desktop/520) and row1Cols = 4 (phone/390)
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 2, false, 6)), { values: [0, 1, 2, 3, 4, 5], isTruncated: false, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 0, false, 6)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 2, false, 6)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, false, 6)), { values: [3, 4, 5, 6, 7], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 9, false, 6)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 10, false, 6)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, true, 6)), { values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], isTruncated: false, canCollapse: true });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(3, 1, false, 4)), { values: [0, 1, 2, 3], isTruncated: false, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 0, false, 4)), { values: [0, 1, 2], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 3, false, 4)), { values: [2, 3, 4], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 5, false, 4)), { values: [3, 4, 5], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(8, 4, true, 4)), { values: [0, 1, 2, 3, 4, 5, 6, 7, 8], isTruncated: false, canCollapse: true });
 
-  // Expand p2 -> renders [0..4] [▴] on Row 1 (same spot as ···), then [5..10] on Row 2
+  // Expand p2 at default 520px viewport -> renders [0..4] [▴] on Row 1 (same spot as ···), then [5..10] on Row 2 inside middle column
   h.click('toggle-review-expand', { 'data-p': 2 });
   assert.equal((h.root.innerHTML.match(/class="review-btn-grid"/g) || []).length, 5);
+  assert.equal((h.root.innerHTML.match(/class="review-overflow-grid"/g) || []).length, 0);
   assert.equal(h.app.state.reviewExpandedPlayers[2], true);
   assert.match(h.root.innerHTML, /data-action="toggle-review-expand" data-p="2" aria-label="Show fewer numbers">▴</);
   const p2ZeroIdx = h.root.innerHTML.indexOf('data-action="set-won" data-p="2" data-v="0"');
@@ -382,6 +401,71 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   assert.equal(h.app.state.playCounts[2], 1);
   assert.match(h.root.innerHTML, /Tricks won \(3\) ≠ 10 dealt/);
   assert.match(h.root.innerHTML, /data-action="save-round-force">Save anyway</);
+
+  // Phone viewport (390px): row1Cols=5, fullRowCols=8, btnWidth=40
+  h.windowObj.innerWidth = 390;
+  // 10-card round expanded: [0,1,2,3,▴] in review-btn-grid (repeat(5,40px)) and [4..10] in review-overflow-grid (repeat(7,40px))
+  h.app.render();
+  const card10Match = h.root.innerHTML.match(/data-review-p="2"[\s\S]*?<\/div><\/div><\/div>/);
+  assert.ok(card10Match);
+  assert.match(h.root.innerHTML, /class="review-btn-grid" style="grid-template-columns:repeat\(5,40px\)"/);
+  assert.match(h.root.innerHTML, /class="review-overflow-grid" style="grid-template-columns:repeat\(7,40px\);padding-left:46px"/);
+  const p2Overflow10 = h.root.innerHTML.slice(
+    h.root.innerHTML.indexOf('class="review-overflow-grid" style="grid-template-columns:repeat(7,40px);padding-left:46px"'),
+    h.root.innerHTML.indexOf('data-review-p="3"') > -1 ? h.root.innerHTML.indexOf('data-review-p="3"') : undefined
+  );
+  assert.match(p2Overflow10, /data-p="2" data-v="4"/);
+  assert.match(p2Overflow10, /data-p="2" data-v="10"/);
+  assert.doesNotMatch(p2Overflow10, /data-p="2" data-v="3"/);
+
+  // 8-card round expanded at 390px: [0,1,2,3,▴] and [4..8] (5 buttons <= 5) stay inside review-btn-grid with NO overflow grid
+  const savedCards = g.rounds[0].cards;
+  g.rounds[0].cards = 8;
+  h.app.render();
+  assert.equal((h.root.innerHTML.match(/class="review-overflow-grid"/g) || []).length, 0);
+  const p2Card8 = h.root.innerHTML.slice(
+    h.root.innerHTML.indexOf('data-review-p="2"'),
+    h.root.innerHTML.indexOf('review-card-right', h.root.innerHTML.indexOf('data-review-p="2"'))
+  );
+  assert.equal((p2Card8.match(/data-action="set-won" data-p="2"/g) || []).length, 9);
+  const c8_0 = p2Card8.indexOf('data-v="0"');
+  const c8_3 = p2Card8.indexOf('data-v="3"');
+  const c8_T = p2Card8.indexOf('aria-label="Show fewer numbers">▴');
+  const c8_4 = p2Card8.indexOf('data-v="4"');
+  const c8_8 = p2Card8.indexOf('data-v="8"');
+  assert.ok(c8_0 < c8_3 && c8_3 < c8_T && c8_T < c8_4 && c8_4 < c8_8);
+
+  // 5-card round at 390px: collapsed shows 4 numbers + ···; expanded keeps [0,1,2,3,▴,4,5] inside review-btn-grid with NO overflow grid
+  g.rounds[0].cards = 5;
+  h.app.state.reviewExpandedPlayers = {};
+  h.app.render();
+  assert.equal((h.root.innerHTML.match(/class="review-overflow-grid"/g) || []).length, 0);
+  const p0CardCollapsed = h.root.innerHTML.slice(
+    h.root.innerHTML.indexOf('data-review-p="0"'),
+    h.root.innerHTML.indexOf('review-card-right', h.root.innerHTML.indexOf('data-review-p="0"'))
+  );
+  assert.equal((p0CardCollapsed.match(/data-action="set-won" data-p="0"/g) || []).length, 4);
+  assert.match(p0CardCollapsed, /aria-label="Show all numbers">···</);
+  h.click('toggle-review-expand', { 'data-p': 0 });
+  assert.equal((h.root.innerHTML.match(/class="review-overflow-grid"/g) || []).length, 0);
+  const p0CardExpanded = h.root.innerHTML.slice(
+    h.root.innerHTML.indexOf('data-review-p="0"'),
+    h.root.innerHTML.indexOf('review-card-right', h.root.innerHTML.indexOf('data-review-p="0"'))
+  );
+  assert.equal((p0CardExpanded.match(/data-action="set-won" data-p="0"/g) || []).length, 6);
+  const e0 = p0CardExpanded.indexOf('data-v="0"');
+  const e3 = p0CardExpanded.indexOf('data-v="3"');
+  const eT = p0CardExpanded.indexOf('aria-label="Show fewer numbers">▴');
+  const e4 = p0CardExpanded.indexOf('data-v="4"');
+  const e5 = p0CardExpanded.indexOf('data-v="5"');
+  assert.ok(e0 < e3 && e3 < eT && eT < e4 && e4 < e5);
+
+  // Restore 10-card round & default 520px viewport for subsequent checks
+  g.rounds[0].cards = savedCards;
+  h.windowObj.innerWidth = 520;
+  h.app.state.reviewExpandedPlayers = { 2: true };
+  h.app.render();
+
   h.click('toggle-review-expand', { 'data-p': 2 });
   assert.equal((h.root.innerHTML.match(/class="review-btn-grid"/g) || []).length, 5);
   assert.match(h.root.innerHTML, /data-action="toggle-review-expand" data-p="2" aria-label="Show all numbers">···</);

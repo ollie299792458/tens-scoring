@@ -1527,8 +1527,8 @@
 
   .num-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(auto-fill, 40px);
+    gap: 4px;
   }
 
   .num-btn {
@@ -1738,13 +1738,13 @@
   }
 
   .play-count-box {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
     background: var(--bg);
     border: 1.5px solid #c5d6c3;
     color: var(--green-900);
-    font-size: 19px;
+    font-size: 16px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     display: flex;
@@ -1820,22 +1820,25 @@
   .play-controls {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     flex-shrink: 0;
   }
 
   .play-step-btn {
-    min-width: 40px;
+    width: 40px;
     height: 40px;
-    padding: 0 8px;
+    padding: 0;
     border-radius: 10px;
-    border: 1px solid var(--border);
+    border: 1.5px solid var(--border);
     background: var(--green-50);
     color: var(--text);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 800;
     cursor: pointer;
     font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .play-step-btn:disabled {
@@ -1844,9 +1847,9 @@
   }
 
   .play-add-btn {
-    min-width: 46px;
+    width: 40px;
     height: 40px;
-    padding: 0 10px;
+    padding: 0;
     border-radius: 10px;
     border: none;
     background: var(--green-700);
@@ -1856,6 +1859,9 @@
     cursor: pointer;
     box-shadow: 0 2px 5px rgba(49, 106, 65, 0.24);
     font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .play-add-btn:active:not(:disabled) {
@@ -1878,7 +1884,7 @@
     box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
   }
 
   .review-card.is-made {
@@ -1985,8 +1991,15 @@
 
   .review-btn-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
+    align-items: center;
+    justify-content: start;
+  }
+
+  .review-overflow-grid {
+    display: grid;
+    gap: 4px;
+    justify-content: start;
     align-items: center;
   }
 
@@ -2029,9 +2042,15 @@
   }
 
   @media (max-width: 440px) {
+    .content {
+      padding: 12px 10px;
+    }
+    .review-card {
+      padding: 9px 7px;
+    }
     .review-card-row {
       grid-template-columns: 86px 1fr 42px;
-      gap: 6px;
+      gap: 4px;
     }
     .review-sub {
       font-size: 10px;
@@ -2040,10 +2059,6 @@
     .review-card .role-badge {
       font-size: 8.5px;
       padding: 1px 3px;
-    }
-    .review-btn-grid {
-      grid-template-columns: repeat(6, 1fr);
-      gap: 4px;
     }
   }
 
@@ -2647,18 +2662,50 @@
     return eq;
   }
 
-  function getReviewNumberWindow(cards, centerVal, expanded) {
+  function getReviewLayoutMetrics(viewportWidth) {
+    var vw = (viewportWidth !== undefined && viewportWidth !== null && isFinite(Number(viewportWidth)))
+      ? Number(viewportWidth)
+      : ((typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 520);
+    var isCompact = vw <= 440;
+    var leftCol = isCompact ? 86 : 104;
+    var rightCol = isCompact ? 42 : 48;
+    var rowGap = isCompact ? 4 : 8;
+    var cardInner = Math.max(220, Math.min(vw, 520) - (isCompact ? 37 : 51));
+    var middleWidth = cardInner - leftCol - rightCol - rowGap * 2;
+    var gap = 4;
+    var btnWidth = 40;
+    var stride = btnWidth + gap;
+    var row1Start = leftCol + rowGap;
+    var row1Cols = Math.max(2, Math.floor((middleWidth + gap) / stride));
+    var row1End = row1Start + row1Cols * stride - gap;
+    var leftExtra = Math.floor(row1Start / stride);
+    var rightExtra = Math.max(0, Math.floor((cardInner - row1End) / stride));
+    var fullRowCols = leftExtra + row1Cols + rightExtra;
+    return {
+      row1Cols: row1Cols,
+      fullRowCols: fullRowCols,
+      btnWidth: btnWidth,
+      gap: gap,
+      row1Start: row1Start,
+      leftExtra: leftExtra,
+      rightExtra: rightExtra
+    };
+  }
+
+  function getReviewNumberWindow(cards, centerVal, expanded, row1Cols) {
+    var cols = Math.max(2, Number(row1Cols) || 6);
     var max = Math.max(0, Number(cards) || 0);
     var values = [];
-    if (expanded || max <= 5) {
+    if (expanded || (max + 1) <= cols) {
       for (var i = 0; i <= max; i++) values.push(i);
-      return { values: values, isTruncated: false, canCollapse: Boolean(expanded && max > 5) };
+      return { values: values, isTruncated: false, canCollapse: Boolean(expanded && (max + 1) > cols) };
     }
+    var winSize = cols - 1;
     var c = (centerVal !== null && centerVal !== undefined && isFinite(Number(centerVal)))
       ? Math.max(0, Math.min(max, Number(centerVal)))
       : 0;
-    var start = Math.max(0, Math.min(max - 4, c - 2));
-    for (var j = 0; j < 5; j++) {
+    var start = Math.max(0, Math.min(max - winSize + 1, c - Math.floor((winSize - 1) / 2)));
+    for (var j = 0; j < winSize; j++) {
       values.push(start + j);
     }
     return { values: values, isTruncated: true, canCollapse: false };
@@ -2666,11 +2713,11 @@
 
   function toggleReviewExpandAnimated(pIdx) {
     var beforeRects = {};
-    var selector = '.review-btn-grid[data-review-p="' + pIdx + '"]';
+    var selector = '.review-card[data-review-p="' + pIdx + '"]';
     if (typeof document !== 'undefined' && document.querySelector) {
-      var beforeGrid = document.querySelector(selector);
-      if (beforeGrid && beforeGrid.querySelectorAll) {
-        var beforeBtns = beforeGrid.querySelectorAll('button');
+      var beforeCard = document.querySelector(selector);
+      if (beforeCard && beforeCard.querySelectorAll) {
+        var beforeBtns = beforeCard.querySelectorAll('.num-btn, .review-expand-btn');
         for (var i = 0; i < beforeBtns.length; i++) {
           var b = beforeBtns[i];
           var bKey = b.getAttribute('data-v');
@@ -2691,9 +2738,9 @@
     if (typeof document === 'undefined' || !document.querySelector || typeof requestAnimationFrame !== 'function') {
       return;
     }
-    var afterGrid = document.querySelector(selector);
-    if (!afterGrid || !afterGrid.querySelectorAll) return;
-    var afterBtns = afterGrid.querySelectorAll('button');
+    var afterCard = document.querySelector(selector);
+    if (!afterCard || !afterCard.querySelectorAll) return;
+    var afterBtns = afterCard.querySelectorAll('.num-btn, .review-expand-btn');
     var moved = [];
     var entered = [];
     for (var j = 0; j < afterBtns.length; j++) {
@@ -5403,7 +5450,7 @@
           var proj = computeRoundScore(bVal, wonNow, scoringSystem);
           if (diff === 0) {
             cardCls += ' is-made';
-            statusHtml = '<span class="pill pill-green">✓ Called ' + bVal + '</span>' +
+            statusHtml = '<span class="pill pill-green">Called ' + bVal + '</span>' +
               '<span class="hud-sub">' + formatSigned(proj) + '</span>';
           } else if (diff < 0) {
             statusHtml = '<span class="pill pill-blue">Called ' + bVal + '</span>';
@@ -5459,6 +5506,8 @@
         '</div>'
       );
 
+      var reviewLayout = getReviewLayoutMetrics();
+
       order.forEach(function (pIdx, pos) {
         var name = game.players[pIdx];
         var isDealer = pIdx === dealerIdx;
@@ -5483,7 +5532,7 @@
         var totalTxt = previewScore !== null ? ('→ ' + (curPts + previewScore)) : (curPts + ' pts');
 
         var centerVal = hasWon ? wVal : (hasBid ? bVal : 0);
-        var win = getReviewNumberWindow(cards, centerVal, isExpanded);
+        var win = getReviewNumberWindow(cards, centerVal, isExpanded, reviewLayout.row1Cols);
 
         function buildReviewBtn(v) {
           var isBidTarget = hasBid && v === bVal;
@@ -5503,22 +5552,49 @@
           );
         }
 
-        var buttons = win.values.map(buildReviewBtn);
+        var row1Buttons = [];
+        var overflowButtons = [];
         if (win.isTruncated) {
-          buttons.push(
+          row1Buttons = win.values.map(buildReviewBtn);
+          row1Buttons.push(
             '<button class="review-expand-btn" data-action="toggle-review-expand" data-p="' + pIdx + '" aria-label="Show all numbers">···</button>'
           );
         } else if (win.canCollapse) {
-          buttons.splice(
-            Math.min(5, buttons.length),
-            0,
+          var row1Limit = reviewLayout.row1Cols - 1;
+          var restValues = win.values.slice(row1Limit);
+          row1Buttons = win.values.slice(0, row1Limit).map(buildReviewBtn);
+          row1Buttons.push(
             '<button class="review-expand-btn" data-action="toggle-review-expand" data-p="' + pIdx + '" aria-label="Show fewer numbers">▴</button>'
           );
+          if (restValues.length <= reviewLayout.row1Cols) {
+            row1Buttons = row1Buttons.concat(restValues.map(buildReviewBtn));
+          } else {
+            overflowButtons = restValues.map(buildReviewBtn);
+          }
+        } else {
+          row1Buttons = win.values.map(buildReviewBtn);
         }
-        var btnGridHtml = '<div class="review-btn-grid" data-review-p="' + pIdx + '">' + buttons.join('') + '</div>';
+
+        var btnGridHtml = '<div class="review-btn-grid" style="grid-template-columns:repeat(' + reviewLayout.row1Cols + ',' + reviewLayout.btnWidth + 'px)">' + row1Buttons.join('') + '</div>';
+        var overflowGridHtml = '';
+        if (overflowButtons.length > 0) {
+          var stride = reviewLayout.btnWidth + reviewLayout.gap;
+          var extraNeeded = Math.min(
+            reviewLayout.leftExtra + reviewLayout.rightExtra,
+            Math.max(0, overflowButtons.length - reviewLayout.row1Cols)
+          );
+          var useRight = Math.min(reviewLayout.rightExtra, Math.ceil(extraNeeded / 2));
+          var useLeft = Math.min(reviewLayout.leftExtra, extraNeeded - useRight);
+          if (useLeft + useRight < extraNeeded) {
+            useRight = Math.min(reviewLayout.rightExtra, extraNeeded - useLeft);
+          }
+          var overflowCols = reviewLayout.row1Cols + useLeft + useRight;
+          var overflowPadLeft = Math.max(0, reviewLayout.row1Start - useLeft * stride);
+          overflowGridHtml = '<div class="review-overflow-grid" style="grid-template-columns:repeat(' + overflowCols + ',' + reviewLayout.btnWidth + 'px);padding-left:' + overflowPadLeft + 'px">' + overflowButtons.join('') + '</div>';
+        }
 
         html.push(
-          '<div class="' + cardCls + '">' +
+          '<div class="' + cardCls + '" data-review-p="' + pIdx + '">' +
             '<div class="review-card-row">' +
               '<div class="review-card-left">' +
                 '<div class="review-name-row">' +
@@ -5538,6 +5614,7 @@
                 '</div>' +
               '</div>' +
             '</div>' +
+            overflowGridHtml +
           '</div>'
         );
       });
@@ -7012,6 +7089,22 @@
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('scroll', collapseStandingsInPlaceOnScroll, { passive: true });
+    var reviewResizeTimer = null;
+    var lastReviewLayoutKey = '';
+    window.addEventListener('resize', function () {
+      if (reviewResizeTimer) clearTimeout(reviewResizeTimer);
+      reviewResizeTimer = setTimeout(function () {
+        reviewResizeTimer = null;
+        if (state.view === 'game' && state.phase === 'won') {
+          var m = getReviewLayoutMetrics();
+          var key = m.row1Cols + ':' + m.fullRowCols + ':' + m.btnWidth;
+          if (key !== lastReviewLayoutKey) {
+            lastReviewLayoutKey = key;
+            render();
+          }
+        }
+      }, 120);
+    });
   }
 
   // Boot

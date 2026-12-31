@@ -64,17 +64,17 @@ python3 -m http.server 8765 --directory apps-script
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
 | **FE-17** | Trick tap controls | On `2. Play`, tap `+1` (or card), `−1`, `Undo` | `playCounts`, `Tricks K/N`, progress bar, and `Called X` / `✓ Called X` / `Called X (+N)` pills update live (no `"Need X"` copy anywhere). | Automated (`frontend`) |
-| **FE-18** | Extra tricks alert | Tap more tricks than `cards` dealt | Progress bar turns red (`.over`) and HUD displays `N extra trick(s)`. | Automated (`frontend`) |
-| **FE-19** | `Finish Round →` handoff | Tap tricks in `2. Play`, then `Finish Round →` | Transitions to `3. Score`, copies `playCounts` into `draftWons`, shows `Pre-filled from Play`. | Automated (`frontend`) |
+| **FE-18** | Trick cap (no over-counting) | Tap tricks until `Tricks N/N` | `+1` and player cards disable at `N/N` and handler ignores extra taps so total never exceeds `cards` dealt. | Automated (`frontend`) |
+| **FE-19** | `Finish Round →` handoff | Tap tricks in `2. Play`, then `Finish Round →` | Transitions to `3. Review`, copies `playCounts` into `draftWons`, shows `Pre-filled from Play`. | Automated (`frontend`) |
 | **FE-20** | Play draft persistence | Tap tricks in `2. Play` and reopen round | `playCounts` and `trickHistory` persist in `localStorage` and restore cleanly. | Automated (`scoring`, `frontend`) |
 
-### Live Round — `3. Score` & Bidirectional Sync
+### Live Round — `3. Review` & Bidirectional Sync
 
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
-| **FE-21** | Direct bid pre-fill | Skip `2. Play` (0 tricks) and tap `3. Score` | Prefills `draftWons` from `draftBids`, syncs `playCounts`, shows `Pre-filled from bids` with `Clear`. | Automated (`frontend`, `scoring`) |
-| **FE-22** | Manual edit protection | Edit a won count in `3. Score`, switch to `1. Bid`, switch back to `3. Score` | Manual edit is NOT overwritten by auto-prefill; tapping `Clear` resets both `draftWons` and `playCounts`. | Automated (`frontend`, `scoring`) |
-| **FE-23** | Bidirectional Play ↔ Score sync | Open saved round; edit `set-won` / `autofill-won`; switch to `2. Play` and tap `+1`/`−1`/`Undo` | Opening saved round populates `playCounts`; editing `3. Score` updates `playCounts` & prunes `trickHistory`; editing `2. Play` when `draftWons` has values updates `draftWons` and schedules auto-save. | Automated (`frontend`, `scoring`) |
+| **FE-21** | Pretty review cards & inline edit | Enter `3. Review`; tap `Edit` on one player | Shows compact made/missed review cards (`✓ Called X · Won Y`, bold delta, `→ total`) with no grids initially; `Edit` expands only that player's `0..cards` grid (`Done` collapses). Bottom CTA says `Save & Next Round Bidding →` (`Finish Game 🏆` on final round). | Automated (`frontend`) |
+| **FE-22** | Direct bid pre-fill & manual edit protection | Skip `2. Play` (0 tricks) and tap `3. Review`; edit won count; switch tabs | Prefills `draftWons` from `draftBids`; manual edit is NOT overwritten; `Clear` resets both `draftWons` and `playCounts`. | Automated (`frontend`, `scoring`) |
+| **FE-23** | Bidirectional Play ↔ Review sync | Open saved round; edit `set-won` / `autofill-won`; switch to `2. Play` and tap `+1`/`−1`/`Undo` | Opening saved round populates `playCounts`; editing `3. Review` updates `playCounts` & prunes `trickHistory`; editing `2. Play` when `draftWons` has values updates `draftWons` and schedules auto-save. | Automated (`frontend`, `scoring`) |
 | **FE-24** | Trick mismatch & override | Enter won counts summing ≠ `cards` dealt | Primary save CTA disables, HUD shows `Tricks won (K) ≠ N dealt`, red `Save anyway` button saves & advances (or finishes game on final round). | Automated (`frontend`) |
 
 ### Standings, Scorecard & Navigation
@@ -97,6 +97,11 @@ python3 -m http.server 8765 --directory apps-script
 | **FE-33** | Round dropdown & direction arrow | Inspect `10-1-10`, `1-7-1`, and `1` rounds in dropdown & Round Picker modal | Shows `↓/↑ cards to LeadName` (e.g. `↓ 10 to 思斯`, `↓ 8 to Oliver`), blank arrow at peak/trough turning points, muted `3/19` count, and distinct 2×2 grid icon. | Automated (`frontend`) |
 | **FE-34** | Bidding summary line in HUD | Call bids one by one in `1. Bid` | Existing `.sticky-hud` grows by one line showing each caller & bid in bidding order (`思斯 3  Michael 2 …`). | Automated (`frontend`) |
 | **FE-35** | Last-trick blue highlight & card pop | Tap `+1` / `−1` / `Undo` in `2. Play` | Most recent trick winner's card turns blue (`.is-last-trick`), updates on `Undo`, and plays a brief pop animation (`.is-pop`) on press; zero height jump when selecting bids. | Automated (`frontend`) |
+| **FE-36** | Home bar safe-area clearance | Inspect `.sticky-footer`, `.bottom-nav`, and `.app-shell` CSS | Extra bottom padding clears Android/iOS gesture bar (`calc(22px + var(--safe-bottom))` / `calc(18px + var(--safe-bottom))`). | Automated (`frontend`) |
+| **FE-37** | Stale draft date refresh | Save a New Game draft with an old date (`2020-01-01`), then open New Game | `dateStr` bumps to local today (`YYYY-MM-DD`). | Automated (`frontend`) |
+| **FE-38** | Standings collapse on scroll or tab change | Expand standings; tap `set-bid`; scroll while visible; scroll out of view (`bottom <= 60`); switch phase tab | Keeps expanded on clicks and while visible; collapses in-place on scroll out-of-view with anchor-based compensation (no jump under native scroll anchoring); collapses on phase/round/view change. | Automated (`frontend`) |
+| **FE-39** | End Game Early flow | Open in-progress Scorecard with ≥1 complete round; tap `End Game Early` → confirm | Shows confirmation modal with spinner, trims incomplete rounds via `endGameEarly`, and transitions to completion view. | Automated (`frontend`) |
+| **FE-40** | Read-only lock UI | Open completed or another user's game | Forces Scorecard, hides `Play` / `End Game Early` / `Delete`, disables row editing; shows `🔒 Scored by <email> — read-only` only for another user's in-progress game (no banner on completed games). | Automated (`frontend`) |
 
 ---
 
@@ -126,6 +131,9 @@ python3 -m http.server 8765 --directory apps-script
 | **SS-20** | Format & round guards | Oversized `maxCards` (clamped) vs `format: '9-1-9'` for 6P (rejected); `importGame` with extra rounds; empty note | `maxCards` clamps to `floor(52/N)`; oversized `format`, extra rounds, and empty notes throw clear errors without mutating sheets. | Automated (`spreadsheet`) |
 | **SS-21** | Delete guards | Delete `Summary`, `Games`, `Scores`, completed game, or missing `gameId` | All rejected with descriptive errors; sheets untouched. | Automated (`spreadsheet`) |
 | **SS-22** | Player count scaling | Create 2P (`10-1-10`), 6P (`8-1-8`), 27P (`1`), 52P (`1`) games | Exact row counts appended (`2×19`, `6×15`, `27×1`, `52×1`) with accurate `format`, `cards`, and `lead` flags. | Automated (`spreadsheet`, `scoring`) |
+| **SS-23** | Spreadsheet timezone date format | Store UTC instant representing local midnight in `Asia/Shanghai` | `formatDateValue_` uses `Utilities.formatDate(val, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')` to avoid off-by-one-day headers. | Automated (`spreadsheet`) |
+| **SS-24** | `endGameEarly` trim & finalize | Complete R1–R2 of 3-round game (partial R3); also test interleaved rows; call `endGameEarly` | Deletes only target game's incomplete round rows bottom-to-top (preserving interleaved games), sets `Games!F` = completed count, appends `- Ended early after R... of ...` to `Games!G`; rejects 0 completed rounds and completed games. | Automated (`spreadsheet`) |
+| **SS-25** | Multi-account `created_by` locks | Create/import game as Alice; read/mutate as Bob, anonymous, Alice; end early | Auto-creates `Games!H` `created_by` header for both `createGame` and `importGame`; blocks Bob/anonymous from editing/deleting Alice's game; keeps legacy blank `created_by` editable; locks completed games even for creator. | Automated (`spreadsheet`) |
 
 ---
 

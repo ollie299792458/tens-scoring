@@ -3,7 +3,7 @@
  *
  * Normalized 3-sheet schema (append-only, oldest -> newest):
  *   - Summary : Player Career Leaderboard (B4:J16) above formula-driven Game Log (B19:S...)
- *   - Games   : game_id | date | scoring_system | format | player_count | rounds | notes
+ *   - Games   : game_id | date | scoring_system | format | player_count | rounds | notes | created_by
  *   - Scores  : game_id | round_index | cards | player | bid | won | lead | score
  *
  * Deploy as a Web App:
@@ -242,8 +242,11 @@ function toSafeNumber_(val, fallback) {
   return n === null ? (fallback === undefined ? 0 : fallback) : n;
 }
 
-function formatDateValue_(val, gameId) {
+function formatDateValue_(val, gameId, timeZone) {
   if (val instanceof Date && !isNaN(val.getTime())) {
+    if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.formatDate === 'function') {
+      return Utilities.formatDate(val, timeZone || 'UTC', 'yyyy-MM-dd');
+    }
     var y = val.getUTCFullYear();
     var m = String(val.getUTCMonth() + 1).padStart(2, '0');
     var d = String(val.getUTCDate()).padStart(2, '0');
@@ -260,6 +263,53 @@ function formatDateValue_(val, gameId) {
     }
   }
   return s;
+}
+
+function getCurrentUserEmail_() {
+  try {
+    if (typeof Session !== 'undefined' && Session && typeof Session.getActiveUser === 'function') {
+      var user = Session.getActiveUser();
+      if (user && typeof user.getEmail === 'function') {
+        return String(user.getEmail() || '').trim().toLowerCase();
+      }
+    }
+  } catch (e) {
+    // ignore if Session is unavailable
+  }
+  return '';
+}
+
+function ensureGamesCreatedByHeader_(gamesSheet) {
+  var h1 = gamesSheet.getRange(1, 8);
+  var cur = String(h1.getValue() || '').trim();
+  if (!cur) {
+    h1.setValue('created_by');
+    h1.setBackground(COLOR_HEADER_BG);
+    h1.setFontColor(COLOR_HEADER_FG);
+    h1.setFontWeight('bold');
+  }
+}
+
+function computeGameAccess_(inProgress, createdBy, currentUserEmail) {
+  var owner = String(createdBy || '').trim().toLowerCase();
+  var viewer = String(currentUserEmail || '').trim().toLowerCase();
+  if (!inProgress) {
+    return { canEdit: false, lockReason: 'completed' };
+  }
+  if (owner && owner !== viewer) {
+    return { canEdit: false, lockReason: 'other_user' };
+  }
+  return { canEdit: true, lockReason: null };
+}
+
+function assertCanEditGame_(game, meta, currentUserEmail) {
+  var access = computeGameAccess_(game.inProgress, meta && meta.createdBy, currentUserEmail);
+  if (!access.canEdit) {
+    if (access.lockReason === 'completed') {
+      throw new Error('Completed games are locked.');
+    }
+    throw new Error('This game is locked by ' + ((meta && meta.createdBy) || 'another user') + '.');
+  }
 }
 
 function splitNotesText_(notesVal) {
@@ -389,12 +439,15 @@ function applyAlternatingFills_(sheet, firstRow, lastRow, startCol, endCol) {
 
 function readGamesAndScores_(ss) {
   var sheets = getRequiredSheets_(ss);
+  var timeZone = (typeof ss.getSpreadsheetTimeZone === 'function')
+    ? ss.getSpreadsheetTimeZone()
+    : 'UTC';
   var gamesLastRow = sheets.gamesSheet.getLastRow();
   var gamesMeta = [];
   var gamesMetaById = {};
 
   if (gamesLastRow >= 2) {
-    var gVals = sheets.gamesSheet.getRange(2, 1, gamesLastRow - 1, 7).getValues();
+    var gVals = sheets.gamesSheet.getRange(2, 1, gamesLastRow - 1, 8).getValues();
     for (var i = 0; i < gVals.length; i++) {
       var row = gVals[i];
       var gameId = normalizeGameId_(row[0]);
@@ -404,13 +457,14 @@ function readGamesAndScores_(ss) {
       var meta = {
         rowNumber: 2 + i,
         gameId: gameId,
-        dateStr: formatDateValue_(row[1], ''),
+        dateStr: formatDateValue_(row[1], '', timeZone),
         rawDate: row[1],
         scoringSystem: normalizeScoringSystem_(row[2]),
         format: String(row[3] || '').trim() || '10-1-10',
         playerCount: toSafeNumber_(row[4], 0),
         roundsCount: toSafeNumber_(row[5], 0),
-        notes: splitNotesText_(row[6])
+        notes: splitNotesText_(row[6]),
+        createdBy: String(row[7] || '').trim().toLowerCase()
       };
       gamesMeta.push(meta);
       gamesMetaById[gameId] = meta;
@@ -463,7 +517,7 @@ function readGamesAndScores_(ss) {
   };
 }
 
-function buildGameObject_(meta, scoreRows) {
+function buildGameObject_(meta, scoreRows, currentUserEmail) {
   var rows = scoreRows || [];
   var roundBuckets = {};
   var roundOrder = [];
@@ -600,6 +654,9 @@ function buildGameObject_(meta, scoreRows) {
   var firstLeadIndex = rounds.length > 0 ? rounds[0].leadIndex : 0;
   var firstDealerIndex = playerCount > 0 ? (firstLeadIndex - 1 + playerCount) % playerCount : 0;
   var winner = computeWinner(players, totalScores);
+  var inProgress = completedRounds < totalRounds;
+  var createdBy = String(meta.createdBy || '').trim().toLowerCase();
+  var access = computeGameAccess_(inProgress, createdBy, currentUserEmail);
 
   return {
     gameId: meta.gameId,
@@ -626,7 +683,10 @@ function buildGameObject_(meta, scoreRows) {
     bidsEnteredRounds: bidsEnteredRounds,
     totalRounds: totalRounds,
     nextRoundIndex: nextRoundIndex === -1 ? Math.max(0, totalRounds - 1) : nextRoundIndex,
-    inProgress: completedRounds < totalRounds
+    inProgress: inProgress,
+    createdBy: createdBy,
+    canEdit: access.canEdit,
+    lockReason: access.lockReason
   };
 }
 
@@ -907,12 +967,13 @@ function getGame(gameIdOrTab) {
   if (!meta) {
     throw new Error('Game not found: ' + gameId);
   }
-  return buildGameObject_(meta, data.scoresByGame[gameId] || []);
+  return buildGameObject_(meta, data.scoresByGame[gameId] || [], getCurrentUserEmail_());
 }
 
 function getAppData() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var data = readGamesAndScores_(ss);
+  var currentUserEmail = getCurrentUserEmail_();
 
   var knownPlayers = [];
   var knownPlayerSet = {};
@@ -955,7 +1016,7 @@ function getAppData() {
   // Games & Scores are stored append-only (oldest -> newest), so iterate in reverse.
   for (var i = data.gamesMeta.length - 1; i >= 0; i--) {
     var meta = data.gamesMeta[i];
-    var game = buildGameObject_(meta, data.scoresByGame[meta.gameId] || []);
+    var game = buildGameObject_(meta, data.scoresByGame[meta.gameId] || [], currentUserEmail);
     var scoresByPlayer = {};
 
     for (var p = 0; p < game.players.length; p++) {
@@ -997,7 +1058,10 @@ function getAppData() {
       completedRounds: game.completedRounds,
       bidsEnteredRounds: game.bidsEnteredRounds,
       totalRounds: game.totalRounds,
-      inProgress: game.inProgress
+      inProgress: game.inProgress,
+      createdBy: game.createdBy,
+      canEdit: game.canEdit,
+      lockReason: game.lockReason
     };
     games.push(entry);
 
@@ -1016,7 +1080,10 @@ function getAppData() {
         completedRounds: game.completedRounds,
         bidsEnteredRounds: game.bidsEnteredRounds,
         totalRounds: game.totalRounds,
-        nextRoundIndex: game.nextRoundIndex
+        nextRoundIndex: game.nextRoundIndex,
+        createdBy: game.createdBy,
+        canEdit: game.canEdit,
+        lockReason: game.lockReason
       });
     }
   }
@@ -1041,31 +1108,34 @@ function getAppData() {
     knownPlayers: knownPlayers,
     games: games,
     leaderboard: leaderboard,
-    activeGames: activeGames
+    activeGames: activeGames,
+    currentUserEmail: currentUserEmail
   };
 }
 
-function insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, rawRounds, cleanNotes) {
+function insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, rawRounds, cleanNotes, createdBy) {
   var sheets = getRequiredSheets_(ss);
   var gamesSheet = sheets.gamesSheet;
   var scoresSheet = sheets.scoresSheet;
 
   ensureScoresScoreFormula_(scoresSheet);
+  ensureGamesCreatedByHeader_(gamesSheet);
 
   // 1. Append new game to the bottom of Games (oldest -> newest)
   var nextGameRow = Math.max(2, gamesSheet.getLastRow() + 1);
-  resetDataRowStyle_(gamesSheet, nextGameRow, 1, 7, COLOR_ROW_PLAIN);
+  resetDataRowStyle_(gamesSheet, nextGameRow, 1, 8, COLOR_ROW_PLAIN);
   gamesSheet.getRange(nextGameRow, 1).setNumberFormat('@');
   gamesSheet.getRange(nextGameRow, 2).setNumberFormat('YYYY-MM-DD');
   gamesSheet.getRange(nextGameRow, 4).setNumberFormat('@');
-  gamesSheet.getRange(nextGameRow, 1, 1, 7).setValues([[
+  gamesSheet.getRange(nextGameRow, 1, 1, 8).setValues([[
     String(gameId),
     dateParts.iso,
     scoringSystem,
     formatSpec.format,
     players.length,
     formatSpec.cards.length,
-    joinNotesLines_(cleanNotes)
+    joinNotesLines_(cleanNotes),
+    String(createdBy || '').trim().toLowerCase()
   ]]);
 
   // 2. Build all Scores rows (cols A..G only; NEVER write to col H!)
@@ -1148,7 +1218,7 @@ function createGame(payload) {
     var existingIds = existing.gamesMeta.map(function (m) { return m.gameId; });
     var gameId = buildUniqueGameId(dateParts.iso, existingIds);
 
-    insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, [], []);
+    insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, [], [], getCurrentUserEmail_());
     SpreadsheetApp.flush();
 
     return {
@@ -1205,7 +1275,7 @@ function importGame(payload) {
     var existingIds = existing.gamesMeta.map(function (m) { return m.gameId; });
     var gameId = buildUniqueGameId(dateParts.iso, existingIds);
 
-    insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, rawRounds, cleanNotes);
+    insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, rawRounds, cleanNotes, getCurrentUserEmail_());
     SpreadsheetApp.flush();
 
     return {
@@ -1236,10 +1306,14 @@ function saveRound(payload) {
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var data = readGamesAndScores_(ss);
-    if (!data.gamesMetaById[gameId]) {
+    var meta = data.gamesMetaById[gameId];
+    if (!meta) {
       throw new Error('Game not found: ' + gameId);
     }
     var gameRows = data.scoresByGame[gameId] || [];
+    var currentUserEmail = getCurrentUserEmail_();
+    var game = buildGameObject_(meta, gameRows, currentUserEmail);
+    assertCanEditGame_(game, meta, currentUserEmail);
     var matching = gameRows.filter(function (r) { return r.roundIndex === targetRoundNum; });
     if (matching.length === 0) {
       throw new Error('Round ' + targetRoundNum + ' not found for game ' + gameId);
@@ -1297,7 +1371,9 @@ function updateFirstLead(payload) {
       throw new Error('Game not found: ' + gameId);
     }
     var gameRows = data.scoresByGame[gameId] || [];
-    var game = buildGameObject_(meta, gameRows);
+    var currentUserEmail = getCurrentUserEmail_();
+    var game = buildGameObject_(meta, gameRows, currentUserEmail);
+    assertCanEditGame_(game, meta, currentUserEmail);
     var n = game.players.length;
     if (n === 0) {
       throw new Error('No players found for game ' + gameId);
@@ -1378,6 +1454,71 @@ function addGameNote(payload) {
   }
 }
 
+function endGameEarly(payload) {
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(15000);
+  try {
+    var gameId = normalizeGameId_(payload && (payload.gameId || payload.tabName));
+    if (!gameId) {
+      throw new Error('Missing gameId for endGameEarly.');
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = readGamesAndScores_(ss);
+    var meta = data.gamesMetaById[gameId];
+    if (!meta) {
+      throw new Error('Game not found: ' + gameId);
+    }
+
+    var gameRows = data.scoresByGame[gameId] || [];
+    var currentUserEmail = getCurrentUserEmail_();
+    var game = buildGameObject_(meta, gameRows, currentUserEmail);
+    if (!game.inProgress) {
+      throw new Error('Game is already complete.');
+    }
+    assertCanEditGame_(game, meta, currentUserEmail);
+    if (game.completedRounds < 1) {
+      throw new Error('Complete at least 1 round before ending a game early.');
+    }
+
+    var incompleteRoundNums = {};
+    for (var ri = 0; ri < game.rounds.length; ri++) {
+      if (!game.rounds[ri].isComplete) {
+        incompleteRoundNums[ri + 1] = true;
+      }
+    }
+    var rowsToDelete = gameRows
+      .filter(function (r) { return Boolean(incompleteRoundNums[r.roundIndex]); })
+      .map(function (r) { return r.rowNumber; })
+      .sort(function (a, b) { return b - a; });
+
+    var i = 0;
+    while (i < rowsToDelete.length) {
+      var highRow = rowsToDelete[i];
+      var count = 1;
+      while (i + count < rowsToDelete.length && rowsToDelete[i + count] === highRow - count) {
+        count += 1;
+      }
+      data.scoresSheet.deleteRows(highRow - count + 1, count);
+      i += count;
+    }
+
+    var originalTotal = game.totalRounds;
+    var updatedNotes = meta.notes.slice();
+    updatedNotes.push('- Ended early after R' + game.completedRounds + ' of ' + originalTotal);
+    data.gamesSheet.getRange(meta.rowNumber, 6).setValue(game.completedRounds);
+    data.gamesSheet.getRange(meta.rowNumber, 7).setValue(updatedNotes.join('\n'));
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      game: getGame(gameId),
+      appData: getAppData()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function deleteGame(payload) {
   var lock = LockService.getDocumentLock();
   lock.waitLock(15000);
@@ -1399,10 +1540,12 @@ function deleteGame(payload) {
       throw new Error('Game not found: ' + gameId);
     }
 
-    var game = buildGameObject_(meta, data.scoresByGame[gameId] || []);
+    var currentUserEmail = getCurrentUserEmail_();
+    var game = buildGameObject_(meta, data.scoresByGame[gameId] || [], currentUserEmail);
     if (!game.inProgress) {
       throw new Error('Completed games cannot be deleted.');
     }
+    assertCanEditGame_(game, meta, currentUserEmail);
 
     // Delete matching rows from Scores in contiguous bottom-to-top blocks
     var rowsToDelete = (data.scoresByGame[gameId] || [])
@@ -1457,6 +1600,8 @@ if (typeof module !== 'undefined' && module.exports) {
     computeWinner: computeWinner,
     toNullableNumber_: toNullableNumber_,
     toSafeNumber_: toSafeNumber_,
+    formatDateValue_: formatDateValue_,
+    computeGameAccess_: computeGameAccess_,
     getAppData: getAppData,
     getGame: getGame,
     createGame: createGame,
@@ -1465,6 +1610,7 @@ if (typeof module !== 'undefined' && module.exports) {
     updateFirstLead: updateFirstLead,
     updateFirstDealer: updateFirstDealer,
     addGameNote: addGameNote,
+    endGameEarly: endGameEarly,
     deleteGame: deleteGame
   };
 }

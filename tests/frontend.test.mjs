@@ -22,9 +22,12 @@ function createFrontendHarness() {
 
   const instrumented = scriptMatch[1].replace(
     '// Boot\n  refreshAppData();',
-    'globalThis.__app = { state, Api, render, refreshAppData, openGame, selectRound, submitNewGame, getRoundDirectionArrow, formatRoundDropdownLabel, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
+    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
   );
 
+  let scrollCalls = [];
+  const queryMap = new Map();
+  const windowListeners = new Map();
   const document = {
     visibilityState: 'visible',
     getElementById: (id) => (id === 'root' ? root : (elementsById.get(id) || null)),
@@ -32,14 +35,23 @@ function createFrontendHarness() {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
     },
-    querySelector: () => null,
+    querySelector: (sel) => queryMap.get(sel) || null,
     querySelectorAll: () => [],
     createElement: () => ({ style: {}, setAttribute: () => {}, select: () => {}, setSelectionRange: () => {} }),
     body: { appendChild: () => {}, removeChild: () => {} }
   };
 
+  const windowObj = {
+    scrollY: 0,
+    scrollTo: (x, y) => { scrollCalls.push([x, y]); windowObj.scrollY = y; },
+    addEventListener: (type, fn) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    }
+  };
+
   const sandbox = {
-    window: { scrollTo: () => {} },
+    window: windowObj,
     localStorage: {
       getItem: (k) => storage.get(k) ?? null,
       setItem: (k, v) => storage.set(k, String(v)),
@@ -84,11 +96,15 @@ function createFrontendHarness() {
     (listeners.get('visibilitychange') || []).forEach((fn) => fn({}));
   }
 
+  function fireScroll() {
+    (windowListeners.get('scroll') || []).forEach((fn) => fn({}));
+  }
+
   async function flushMicrotasks() {
     for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
   }
 
-  return { app: sandbox.__app, root, storage, elementsById, click, input, fireVisibility, flushMicrotasks, html };
+  return { app: sandbox.__app, root, storage, elementsById, queryMap, scrollCalls, windowObj, click, input, fireVisibility, fireScroll, flushMicrotasks, html };
 }
 
 // ---------------------------------------------------------------------------
@@ -225,7 +241,7 @@ test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemptio
 // FE-17..FE-24: 2. Play <-> 3. Score Bidirectional Sync & Overrides
 // ---------------------------------------------------------------------------
 
-test('FE-17..FE-24: 2. Play trick taps, Undo, extra tricks, prefill & bidirectional sync', async () => {
+test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectional sync', async () => {
   const h = createFrontendHarness();
   const db = h.app.createSeedDatabase();
   const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
@@ -239,6 +255,7 @@ test('FE-17..FE-24: 2. Play trick taps, Undo, extra tricks, prefill & bidirectio
   h.app.selectRound(0, 'play', true);
   h.app.render();
 
+  assert.match(h.root.innerHTML, /3\. Review/);
   assert.match(h.root.innerHTML, /Called 2/);
   assert.doesNotMatch(h.root.innerHTML, />Need\s/);
 
@@ -251,18 +268,27 @@ test('FE-17..FE-24: 2. Play trick taps, Undo, extra tricks, prefill & bidirectio
   assert.deepEqual(Array.from(h.app.state.playCounts), [2, 0, 0, 0, 0]);
   assert.match(h.root.innerHTML, /✓ Called 2/);
 
-  // Extra tricks warning
-  for (let i = 0; i < 9; i++) h.click('play-add', { 'data-p': 2 });
-  assert.match(h.root.innerHTML, /1 extra trick/);
-  h.click('play-undo'); // back to 10/10 total: [2, 0, 8, 0, 0]
+  // Reaching 10/10 disables +1 and player cards and blocks over-counting
+  for (let i = 0; i < 8; i++) h.click('play-add', { 'data-p': 2 });
+  assert.match(h.root.innerHTML, /Tricks 10\/10/);
+  assert.match(h.root.innerHTML, /play-add-btn" data-action="play-add" data-p="2" disabled/);
+  assert.match(h.root.innerHTML, /play-card-main" data-action="play-add" data-p="2" disabled/);
+  h.click('play-add', { 'data-p': 2 }); // blocked by handler guard
+  assert.deepEqual(Array.from(h.app.state.playCounts), [2, 0, 8, 0, 0]);
 
-  // Finish Round -> copies playCounts to draftWons with Pre-filled from Play banner
+  // Finish Round -> copies playCounts to draftWons with Pre-filled from Play banner & compact review cards
   h.click('finish-play-round');
   assert.equal(h.app.state.phase, 'won');
   assert.deepEqual(Array.from(h.app.state.draftWons), [2, 0, 8, 0, 0]);
   assert.match(h.root.innerHTML, /Pre-filled from Play/);
+  assert.equal((h.root.innerHTML.match(/class="review-card(?:\s|")/g) || []).length, 5);
+  assert.equal((h.root.innerHTML.match(/class="num-grid"/g) || []).length, 0);
+  assert.match(h.root.innerHTML, /Save &amp; Next Round Bidding →/);
 
-  // Edit won in 3. Score -> updates playCounts too
+  // Tap Edit on p2 -> expands ONLY p2's num-grid, then edit won -> updates playCounts & shows mismatch
+  h.click('toggle-review-edit', { 'data-p': 2 });
+  assert.equal((h.root.innerHTML.match(/class="num-grid"/g) || []).length, 1);
+  assert.match(h.root.innerHTML, /review-edit-btn active" data-action="toggle-review-edit" data-p="2">Done</);
   h.click('set-won', { 'data-p': 2, 'data-v': 1 });
   assert.equal(h.app.state.playCounts[2], 1);
   assert.match(h.root.innerHTML, /Tricks won \(3\) ≠ 10 dealt/);
@@ -270,6 +296,7 @@ test('FE-17..FE-24: 2. Play trick taps, Undo, extra tricks, prefill & bidirectio
 
   // Switch back to 2. Play & tap +1 -> updates draftWons too!
   h.click('set-phase', { 'data-phase': 'play' });
+  assert.equal(h.app.state.reviewEditPlayer, null);
   h.click('play-add', { 'data-p': 1 });
   assert.equal(h.app.state.playCounts[1], 1);
   assert.equal(h.app.state.draftWons[1], 1);
@@ -290,6 +317,9 @@ test('FE-25..FE-29: standings no-duplication, round picker, scorecard, retry & s
   const db = h.app.createSeedDatabase();
   h.app.state.appData = h.app.buildAppDataFromMockDb(db);
   const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  g.inProgress = true;
+  g.canEdit = true;
+  g.lockReason = null;
   h.app.state.currentGame = g;
   h.app.state.loading = false;
   h.app.state.view = 'game';
@@ -479,4 +509,156 @@ test('FE-31..FE-35: New Game lead picker, direction arrow dropdown, calls line, 
   assert.match(h.root.innerHTML, /data-action="add-note" disabled>.*spinner/);
   resolveRpc({ ok: true, game: g28 });
   await h.flushMicrotasks();
+});
+
+// ---------------------------------------------------------------------------
+// FE-36..FE-40: Safe Area, Stale Date, Standings Auto-Collapse, End Early & Locks
+// ---------------------------------------------------------------------------
+
+test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, end early & lock UI', async () => {
+  const h = createFrontendHarness();
+  const db = h.app.createSeedDatabase();
+  h.app.state.appData = h.app.buildAppDataFromMockDb(db);
+  h.app.state.loading = false;
+
+  // FE-36: Safe-area bottom padding on sticky footer & nav
+  assert.match(h.html, /padding:\s*10px 14px calc\(22px \+ var\(--safe-bottom\)\)/);
+  assert.match(h.html, /padding-bottom:\s*calc\(116px \+ var\(--safe-bottom\)\)/);
+  assert.match(h.html, /padding:\s*6px 12px calc\(18px \+ var\(--safe-bottom\)\)/);
+  assert.match(h.html, /padding-bottom:\s*calc\(96px \+ var\(--safe-bottom\)\)/);
+
+  // FE-37: Stale New Game draft date bumped to today
+  h.storage.set('tens_new_game_draft_v1', JSON.stringify({
+    dateStr: '2020-01-01',
+    players: ['Oliver', '思斯'],
+    guestInput: '',
+    firstLeadIndex: 0,
+    direction: 'down-up',
+    maxCards: 10,
+    scoringSystem: 'Quadratic'
+  }));
+  h.app.startNewGameScreen();
+  assert.equal(h.app.state.newGame.dateStr, h.app.getTodayIso());
+
+  // FE-38: Standings collapse on scroll out-of-view (in-place, anchor-compensated) & on tab change
+  const wip = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  wip.rounds[18].bids = [null, null, null, null, null];
+  wip.rounds[18].wons = [null, null, null, null, null];
+  wip.rounds[18].scores = [0, 0, 0, 0, 0];
+  wip.completedRounds = 18;
+  wip.inProgress = true;
+  wip.canEdit = true;
+  wip.lockReason = null;
+  h.app.state.currentGame = wip;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'round';
+  h.app.selectRound(18, 'bid', true);
+  h.app.state.standingsExpanded = true;
+  h.app.render();
+
+  const removedClasses = [];
+  const btnAttrs = {};
+  let wrapBottom = 120;
+  let useNativeAnchoring = false;
+  h.queryMap.set('.standings-wrap', {
+    classList: { remove: (c) => removedClasses.push(c) },
+    getBoundingClientRect: () => ({ height: h.app.state.standingsExpanded ? 220 : 40, bottom: wrapBottom })
+  });
+  h.queryMap.set('.standings-toggle-btn', {
+    setAttribute: (k, v) => { btnAttrs[k] = v; }
+  });
+  h.queryMap.set('.round-bar', {
+    getBoundingClientRect: () => ({
+      top: useNativeAnchoring ? 100 : (h.app.state.standingsExpanded ? 100 : -80)
+    })
+  });
+
+  // 1. Clicking set-bid while expanded does NOT collapse standings
+  h.click('set-bid', { 'data-p': 0, 'data-v': 2 });
+  assert.equal(h.app.state.standingsExpanded, true);
+
+  // 2. Scrolling while standings are still in view (bottom > 60) does NOT collapse or scrollTo
+  h.scrollCalls.length = 0;
+  h.windowObj.scrollY = 40;
+  wrapBottom = 120;
+  h.fireScroll();
+  assert.equal(h.app.state.standingsExpanded, true);
+  assert.equal(h.scrollCalls.length, 0);
+
+  // 3. Scrolling out of view (bottom <= 60) collapses in-place & compensates anchor shift
+  h.windowObj.scrollY = 420;
+  wrapBottom = -10;
+  useNativeAnchoring = false;
+  h.fireScroll();
+  assert.equal(h.app.state.standingsExpanded, false);
+  assert.deepEqual(removedClasses, ['is-expanded']);
+  assert.equal(btnAttrs['aria-expanded'], 'false');
+  assert.equal(btnAttrs['aria-label'], 'Expand standings');
+  assert.equal(h.windowObj.scrollY, 240); // 420 + (-80 - 100)
+
+  // 4. When native CSS scroll anchoring keeps anchor top fixed (shift === 0), do NOT call window.scrollTo
+  h.app.state.standingsExpanded = true;
+  h.scrollCalls.length = 0;
+  h.windowObj.scrollY = 420;
+  useNativeAnchoring = true;
+  h.fireScroll();
+  assert.equal(h.app.state.standingsExpanded, false);
+  assert.equal(h.scrollCalls.length, 0);
+
+  // 5. Switching phase tabs collapses expanded standings
+  h.app.state.standingsExpanded = true;
+  h.click('set-phase', { 'data-phase': 'play' });
+  assert.equal(h.app.state.standingsExpanded, false);
+
+  // FE-39: End Game Early button & modal flow
+  h.click('show-scorecard');
+  assert.match(h.root.innerHTML, /End Game Early \(after R18\)/);
+  h.click('prompt-end-early', { 'data-tab': wip.tabName });
+  assert.match(h.root.innerHTML, /End game early\?/);
+  let resolveEnd;
+  let endEarlyCalled = false;
+  h.app.Api.call = (method) => {
+    if (method === 'endGameEarly') {
+      endEarlyCalled = true;
+      return new Promise((r) => { resolveEnd = r; });
+    }
+    return Promise.resolve({ ok: true, game: wip });
+  };
+  h.click('confirm-end-early');
+  assert.equal(endEarlyCalled, true);
+  assert.match(h.root.innerHTML, /spinner.*Ending…/);
+  const finished = JSON.parse(JSON.stringify(wip));
+  finished.rounds = finished.rounds.slice(0, 18);
+  finished.totalRounds = 18;
+  finished.inProgress = false;
+  finished.canEdit = false;
+  finished.lockReason = 'completed';
+  resolveEnd({ ok: true, game: finished, appData: h.app.state.appData });
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.view, 'complete');
+
+  // FE-40: Read-only lock UI for completed & other-user games
+  const lockedOther = JSON.parse(JSON.stringify(wip));
+  lockedOther.createdBy = 'alice@example.com';
+  lockedOther.canEdit = false;
+  lockedOther.lockReason = 'other_user';
+  h.app.Api.call = () => Promise.resolve(lockedOther);
+  await h.app.openGame(lockedOther.tabName, 'round');
+  assert.equal(h.app.state.gameSubView, 'scorecard');
+  assert.match(h.root.innerHTML, /🔒 Scored by alice@example\.com — read-only/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="show-round"/);
+  assert.doesNotMatch(h.root.innerHTML, /End Game Early/);
+  assert.doesNotMatch(h.root.innerHTML, /Delete Unfinished Game/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="edit-round"/);
+
+  // Completed game stays read-only without showing a lock banner
+  h.app.Api.call = () => Promise.resolve(finished);
+  await h.app.openGame(finished.tabName, 'round');
+  assert.equal(h.app.state.gameSubView, 'scorecard');
+  assert.doesNotMatch(h.root.innerHTML, /Completed — read-only/);
+  assert.doesNotMatch(h.root.innerHTML, /lock-banner/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="show-round"/);
+  assert.doesNotMatch(h.root.innerHTML, /End Game Early/);
+  assert.doesNotMatch(h.root.innerHTML, /Delete Unfinished Game/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="edit-round"/);
 });

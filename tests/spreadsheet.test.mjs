@@ -164,11 +164,13 @@ class MockSheet {
 }
 
 class MockSpreadsheet {
-  constructor(name = 'Tens Workbook') {
+  constructor(name = 'Tens Workbook', timeZone = 'UTC') {
     this.name = name;
+    this.timeZone = timeZone;
     this.sheets = [];
   }
   getName() { return this.name; }
+  getSpreadsheetTimeZone() { return this.timeZone; }
   getSheets() { return this.sheets.slice(); }
   getSheetByName(name) { return this.sheets.find((s) => s.name === name) || null; }
   addSheet(name) {
@@ -499,4 +501,190 @@ test('SS-19..SS-22: importGame inference, validation guards & 2P/6P/27P/52P scal
   assert.equal(c27.game.totalRounds, 1);
   assert.equal(c52.game.format, '1');
   assert.equal(c52.game.totalRounds, 1);
+});
+
+// ---------------------------------------------------------------------------
+// SS-23..SS-25: Timezone Date Fix, endGameEarly & Multi-Account Locking
+// ---------------------------------------------------------------------------
+
+test('SS-23: formatDateValue_ respects spreadsheet timezone via Utilities.formatDate', () => {
+  const prevUtilities = globalThis.Utilities;
+  globalThis.Utilities = {
+    formatDate: (dateObj, tz, fmt) => {
+      assert.equal(fmt, 'yyyy-MM-dd');
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(dateObj);
+      const get = (type) => parts.find((p) => p.type === type).value;
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    }
+  };
+  try {
+    // 2026-12-30T23:00:00Z is 2026-12-31 00:00 in Europe/London(+1)/Europe/Paris or 2026-12-31 07:00 in Asia/Shanghai
+    const localMidnightUtc = new Date('2026-12-30T16:00:00Z');
+    assert.equal(backend.formatDateValue_(localMidnightUtc, '', 'Asia/Shanghai'), '2026-12-31');
+    assert.equal(backend.formatDateValue_(localMidnightUtc, '', 'UTC'), '2026-12-30');
+    assert.equal(backend.formatDateValue_('2026-12-31', '', 'Asia/Shanghai'), '2026-12-31');
+
+    const { ss, games, scores } = createWorkbook();
+    ss.timeZone = 'Asia/Shanghai';
+    games.getRange(2, 1, 1, 7).setValues([['20261231', localMidnightUtc, 'Quadratic', '1', 2, 1, '']]);
+    scores.getRange(2, 1, 2, 8).setValues([
+      ['20261231', 1, 1, 'Oliver', 1, 1, 1, ''],
+      ['20261231', 1, 1, '思斯', 0, 0, 0, '']
+    ]);
+    assert.equal(backend.getGame('20261231').dateStr, '2026-12-31');
+    assert.equal(backend.getAppData().games[0].dateStr, '2026-12-31');
+  } finally {
+    if (prevUtilities === undefined) delete globalThis.Utilities;
+    else globalThis.Utilities = prevUtilities;
+  }
+});
+
+test('SS-24: endGameEarly trims incomplete rows, updates Games!F & notes, and rejects invalid states', () => {
+  const { games, scores } = createWorkbook();
+  const created = backend.createGame({
+    dateStr: '2026-12-31',
+    players: ['Oliver', '思斯', 'Jeremy'],
+    maxCards: 2, // 2-1-2 = 3 rounds
+    direction: 'down-up'
+  });
+  const gid = created.gameId;
+  // Reject ending early with 0 completed rounds
+  assert.throws(() => backend.endGameEarly({ gameId: gid }), /at least 1 round/i);
+
+  // Complete R1 & R2, leave R3 unplayed (with partial bids on R3)
+  backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 1, 0], wons: [1, 0, 1] });
+  backend.saveRound({ gameId: gid, roundIndex: 1, bids: [0, 0, 0], wons: [0, 0, 0] });
+  backend.saveRound({ gameId: gid, roundIndex: 2, bids: [1, 0, 0], wons: ['', ''] });
+
+  assert.equal(scores.getLastRow(), 10); // header + 3*3 rows
+  const res = backend.endGameEarly({ gameId: gid });
+  assert.equal(res.ok, true);
+  assert.equal(res.game.inProgress, false);
+  assert.equal(res.game.completedRounds, 2);
+  assert.equal(res.game.totalRounds, 2);
+  assert.equal(res.game.canEdit, false);
+  assert.equal(res.game.lockReason, 'completed');
+  assert.equal(scores.getLastRow(), 7); // header + 2*3 rows
+  assert.equal(games.getRange(2, 6).getValue(), 2);
+  assert.match(games.getRange(2, 7).getValue(), /- Ended early after R2 of 3/);
+
+  // Completed game cannot be ended early again
+  assert.throws(() => backend.endGameEarly({ gameId: gid }), /already complete/i);
+
+  // Interleaved non-contiguous rows: endGameEarly removes only target game's incomplete rows
+  games.getRange(3, 1, 2, 8).setValues([
+    ['EE_A', '2026-12-31', 'Quadratic', '2-1-2', 2, 3, '', ''],
+    ['EE_B', '2026-12-31', 'Quadratic', '1', 2, 1, '', '']
+  ]);
+  const sStart = scores.getLastRow() + 1;
+  scores.getRange(sStart, 1, 8, 8).setValues([
+    ['EE_A', 1, 2, 'Oliver', 1, 1, 1, ''],
+    ['EE_B', 1, 1, 'Oliver', 0, 0, 1, ''],
+    ['EE_A', 1, 2, '思斯', 0, 1, 0, ''],
+    ['EE_A', 2, 1, 'Oliver', 1, '', 0, ''],
+    ['EE_B', 1, 1, '思斯', 0, 0, 0, ''],
+    ['EE_A', 2, 1, '思斯', '', '', 1, ''],
+    ['EE_A', 3, 2, 'Oliver', '', '', 1, ''],
+    ['EE_A', 3, 2, '思斯', '', '', 0, '']
+  ]);
+  const eeRes = backend.endGameEarly({ gameId: 'EE_A' });
+  assert.equal(eeRes.game.completedRounds, 1);
+  assert.equal(eeRes.game.totalRounds, 1);
+  assert.equal(eeRes.game.inProgress, false);
+  const eeBRows = scores.getRange(2, 1, scores.getLastRow() - 1, 8).getValues().filter((r) => r[0] === 'EE_B');
+  assert.equal(eeBRows.length, 2);
+  const eeARows = scores.getRange(2, 1, scores.getLastRow() - 1, 8).getValues().filter((r) => r[0] === 'EE_A');
+  assert.equal(eeARows.length, 2);
+});
+
+test('SS-25: multi-account created_by locking & completed-game immutability', () => {
+  const prevSession = globalThis.Session;
+  let activeEmail = 'alice@example.com';
+  globalThis.Session = {
+    getActiveUser: () => ({ getEmail: () => activeEmail })
+  };
+  try {
+    const { games, scores } = createWorkbook();
+    const created = backend.createGame({
+      dateStr: '2026-12-31',
+      players: ['Oliver', '思斯'],
+      maxCards: 2, // 3 rounds
+      direction: 'down-up'
+    });
+    const gid = created.gameId;
+
+    // Header created & owner stored
+    assert.equal(games.getRange(1, 8).getValue(), 'created_by');
+    assert.equal(games.getRange(2, 8).getValue(), 'alice@example.com');
+    assert.equal(created.game.createdBy, 'alice@example.com');
+    assert.equal(created.game.canEdit, true);
+    assert.equal(created.game.lockReason, null);
+
+    // Owner can edit
+    backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 0], wons: [1, 1] });
+    backend.updateFirstLead({ gameId: gid, firstLeadIndex: 1 });
+
+    // Switch to another user -> read-only, all mutations blocked
+    activeEmail = 'bob@example.com';
+    const asBob = backend.getGame(gid);
+    assert.equal(asBob.canEdit, false);
+    assert.equal(asBob.lockReason, 'other_user');
+    assert.equal(backend.getAppData().currentUserEmail, 'bob@example.com');
+    assert.equal(backend.getAppData().games[0].canEdit, false);
+    assert.throws(() => backend.saveRound({ gameId: gid, roundIndex: 1, bids: [0, 0], wons: [0, 0] }), /locked by alice@example.com/i);
+    assert.throws(() => backend.updateFirstLead({ gameId: gid, firstLeadIndex: 0 }), /locked by alice@example.com/i);
+    assert.throws(() => backend.endGameEarly({ gameId: gid }), /locked by alice@example.com/i);
+    assert.throws(() => backend.deleteGame({ gameId: gid }), /locked by alice@example.com/i);
+
+    // Anonymous (empty email) also cannot mutate Alice's game
+    activeEmail = '';
+    assert.equal(backend.getGame(gid).canEdit, false);
+    assert.equal(backend.getGame(gid).lockReason, 'other_user');
+
+    // Legacy in-progress game (blank created_by) stays editable for everyone
+    games.getRange(3, 1, 1, 8).setValues([['LEGACY1', '2026-12-20', 'Quadratic', '1', 2, 1, '', '']]);
+    scores.getRange(scores.getLastRow() + 1, 1, 2, 8).setValues([
+      ['LEGACY1', 1, 1, 'Oliver', '', '', 1, ''],
+      ['LEGACY1', 1, 1, '思斯', '', '', 0, '']
+    ]);
+    assert.equal(backend.getGame('LEGACY1').canEdit, true);
+    backend.saveRound({ gameId: 'LEGACY1', roundIndex: 0, bids: [0, 0], wons: ['', ''] });
+
+    // Switch back to Alice, finish game -> locked even for creator
+    activeEmail = 'alice@example.com';
+    backend.endGameEarly({ gameId: gid });
+    const done = backend.getGame(gid);
+    assert.equal(done.canEdit, false);
+    assert.equal(done.lockReason, 'completed');
+    assert.throws(() => backend.saveRound({ gameId: gid, roundIndex: 0, bids: [0, 0], wons: [0, 0] }), /Completed games are locked/i);
+    assert.throws(() => backend.updateFirstLead({ gameId: gid, firstLeadIndex: 0 }), /Completed games are locked/i);
+    assert.throws(() => backend.deleteGame({ gameId: gid }), /Completed games cannot be deleted/i);
+
+    // importGame also records created_by in Games!H and locks for other users
+    activeEmail = 'alice@example.com';
+    const imp = backend.importGame({
+      dateStr: '2026-12-30',
+      players: ['Oliver', '思斯'],
+      format: '2-1-2',
+      rounds: [{ cards: 2, bids: [1, 0], wons: [1, 1] }]
+    });
+    assert.equal(imp.game.createdBy, 'alice@example.com');
+    assert.equal(imp.game.canEdit, true);
+    const impRow = games.getRange(2, 1, games.getLastRow() - 1, 8).getValues().find((r) => r[0] === imp.gameId);
+    assert.equal(impRow[7], 'alice@example.com');
+
+    activeEmail = 'bob@example.com';
+    const impAsBob = backend.getGame(imp.gameId);
+    assert.equal(impAsBob.canEdit, false);
+    assert.equal(impAsBob.lockReason, 'other_user');
+    assert.throws(() => backend.saveRound({ gameId: imp.gameId, roundIndex: 1, bids: [0, 0], wons: [0, 0] }), /locked by alice@example.com/i);
+  } finally {
+    if (prevSession === undefined) delete globalThis.Session;
+    else globalThis.Session = prevSession;
+  }
 });

@@ -61,7 +61,7 @@
     min-height: 100dvh;
     background: var(--bg);
     position: relative;
-    padding-bottom: calc(80px + var(--safe-bottom));
+    padding-bottom: calc(96px + var(--safe-bottom));
   }
 
   .preview-banner {
@@ -378,6 +378,29 @@
     border: 1px solid var(--red-border);
   }
 
+  .btn-amber-outline {
+    background: var(--amber-bg);
+    color: var(--amber-text);
+    border: 1px solid var(--amber-border);
+  }
+
+  .btn-amber-outline:active:not(:disabled) {
+    background: #fae8b8;
+  }
+
+  .lock-banner {
+    background: #eef2ee;
+    border: 1px solid #cbd7ca;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #3d4f40;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .btn-hero-danger {
     background: rgba(255, 255, 255, 0.12);
     color: #ffdede;
@@ -619,7 +642,7 @@
     max-width: 520px;
     background: #ffffff;
     border-top: 1px solid var(--border);
-    padding: 6px 12px calc(6px + var(--safe-bottom));
+    padding: 6px 12px calc(18px + var(--safe-bottom));
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
@@ -1716,8 +1739,12 @@
     cursor: pointer;
   }
 
-  .play-card-main:active {
+  .play-card-main:active:not(:disabled) {
     opacity: 0.78;
+  }
+
+  .play-card-main:disabled {
+    cursor: default;
   }
 
   .play-count-box {
@@ -1841,8 +1868,139 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .play-add-btn:active {
+  .play-add-btn:active:not(:disabled) {
     transform: scale(0.95);
+  }
+
+  .play-add-btn:disabled {
+    background: #b8c6b9;
+    box-shadow: none;
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* Phase 3: Pretty Review Cards with Inline Per-Player Edit */
+  .review-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .review-card.is-made {
+    border-color: #9fc7a6;
+    background: #f5fbf6;
+  }
+
+  .review-card.is-miss {
+    border-color: #e6aaaa;
+    background: #fff7f7;
+  }
+
+  .review-card.is-editing {
+    border-color: var(--green-700);
+    box-shadow: var(--shadow-md);
+  }
+
+  .review-card-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .review-card-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .review-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .review-sub {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .review-card.is-made .review-sub {
+    color: var(--green-800);
+  }
+
+  .review-card.is-miss .review-sub {
+    color: var(--red-text);
+  }
+
+  .review-card-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .review-score-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .review-delta {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .review-card.is-made .review-delta {
+    color: var(--green-800);
+  }
+
+  .review-card.is-miss .review-delta {
+    color: var(--red-text);
+  }
+
+  .review-total {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .review-edit-btn {
+    min-width: 52px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid #c2d4c0;
+    background: #ffffff;
+    color: var(--green-800);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .review-edit-btn.active {
+    background: var(--green-700);
+    border-color: var(--green-700);
+    color: #ffffff;
+  }
+
+  .review-grid-wrap {
+    padding-top: 8px;
+    border-top: 1px solid rgba(212, 224, 210, 0.85);
   }
 
   .num-btn:disabled {
@@ -1864,7 +2022,7 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border-top: 1px solid var(--border);
-    padding: 10px 14px calc(10px + var(--safe-bottom));
+    padding: 10px 14px calc(22px + var(--safe-bottom));
     z-index: 32;
     display: flex;
     flex-direction: column;
@@ -1872,7 +2030,7 @@
   }
 
   .app-shell.no-nav {
-    padding-bottom: calc(96px + var(--safe-bottom));
+    padding-bottom: calc(116px + var(--safe-bottom));
   }
 
   /* Round Picker Modal */
@@ -2906,6 +3064,9 @@
     game.totalRounds = game.rounds.length;
     game.nextRoundIndex = nextRound === -1 ? Math.max(0, game.rounds.length - 1) : nextRound;
     game.inProgress = completed < game.rounds.length;
+    game.createdBy = game.createdBy || '';
+    game.canEdit = game.inProgress ? (game.canEdit !== false) : false;
+    game.lockReason = game.inProgress ? (game.lockReason || null) : 'completed';
     return game;
   }
 
@@ -3347,7 +3508,10 @@
         completedRounds: g.completedRounds,
         bidsEnteredRounds: g.bidsEnteredRounds,
         totalRounds: g.totalRounds,
-        inProgress: g.inProgress
+        inProgress: g.inProgress,
+        createdBy: g.createdBy || '',
+        canEdit: g.canEdit !== false,
+        lockReason: g.lockReason || null
       });
       if (g.inProgress) {
         activeGames.push({
@@ -3364,7 +3528,10 @@
           completedRounds: g.completedRounds,
           bidsEnteredRounds: g.bidsEnteredRounds,
           totalRounds: g.totalRounds,
-          nextRoundIndex: g.nextRoundIndex
+          nextRoundIndex: g.nextRoundIndex,
+          createdBy: g.createdBy || '',
+          canEdit: g.canEdit !== false,
+          lockReason: g.lockReason || null
         });
       }
     });
@@ -3389,7 +3556,8 @@
       knownPlayers: known,
       games: gamesSummary,
       leaderboard: leaderboard,
-      activeGames: activeGames
+      activeGames: activeGames,
+      currentUserEmail: ''
     };
   }
 
@@ -3509,6 +3677,23 @@
               nt.notes.push(cleanNote.indexOf('- ') === 0 ? cleanNote : ('- ' + cleanNote));
               saveMockDb(db);
               resolve({ ok: true, game: clone(nt) });
+            } else if (method === 'endGameEarly') {
+              var eeId = arg && (arg.gameId || arg.tabName);
+              var eeIdx = db.games.findIndex(function (g) { return g.gameId === eeId || g.tabName === eeId; });
+              if (eeIdx === -1) throw new Error('Game not found: ' + eeId);
+              var eeGame = recalcGameState(db.games[eeIdx]);
+              if (!eeGame.inProgress) throw new Error('Game is already complete.');
+              if (eeGame.completedRounds < 1) throw new Error('Complete at least 1 round before ending a game early.');
+              var origTotal = eeGame.totalRounds;
+              eeGame.rounds = eeGame.rounds.filter(function (rd) { return rd.isComplete; }).map(function (rd, idx) {
+                rd.roundIndex = idx;
+                return rd;
+              });
+              eeGame.notes = (eeGame.notes || []).slice();
+              eeGame.notes.push('- Ended early after R' + eeGame.completedRounds + ' of ' + origTotal);
+              recalcGameState(eeGame);
+              saveMockDb(db);
+              resolve({ ok: true, game: clone(eeGame), appData: buildAppDataFromMockDb(db) });
             } else if (method === 'deleteGame') {
               var delId = typeof arg === 'string' ? arg : (arg && (arg.gameId || arg.tabName));
               var delIdx = db.games.findIndex(function (g) { return g.gameId === delId || g.tabName === delId; });
@@ -3638,6 +3823,7 @@
     playCounts: [],
     trickHistory: [],
     wonPrefillSource: null, // 'play' | 'bids' | null
+    reviewEditPlayer: null,
     syncStatus: 'saved', // saved | dirty | saving | error
     manualSaving: false,
     savingAction: null,
@@ -3653,6 +3839,8 @@
     lastFailedPayload: null,
     roundPickerOpen: false,
     dealerPickerOpen: false,
+    endEarlyTarget: null,
+    endingEarly: false,
     deleteTarget: null,
     deleting: false,
     importFlow: {
@@ -3958,6 +4146,8 @@
     state.playCounts = game.players.map(function () { return 0; });
     state.trickHistory = [];
     state.wonPrefillSource = null;
+    state.reviewEditPlayer = null;
+    state.standingsExpanded = false;
 
     // Restore any unsaved local draft for this round (bids/wons and/or playCounts)
     var roundDraft = loadRoundDraftLocal(game.tabName, ri);
@@ -4142,7 +4332,11 @@
         state.currentGame = game;
         state.loading = false;
         state.view = 'game';
-        state.gameSubView = subView || (game.inProgress ? 'round' : 'scorecard');
+        if (game.canEdit === false) {
+          state.gameSubView = 'scorecard';
+        } else {
+          state.gameSubView = subView || (game.inProgress ? 'round' : 'scorecard');
+        }
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
         state.noteInput = '';
@@ -4172,10 +4366,14 @@
 
   function startNewGameScreen() {
     var saved = loadNewGameDraftLocal();
+    var todayIso = getTodayIso();
     if (saved) {
       applyNewGameDraft(saved);
+      if (!state.newGame.dateStr || state.newGame.dateStr < todayIso) {
+        state.newGame.dateStr = todayIso;
+      }
     } else {
-      state.newGame.dateStr = getTodayIso();
+      state.newGame.dateStr = todayIso;
     }
     state.newGame.creating = false;
     state.view = 'newGame';
@@ -4436,6 +4634,7 @@
       : '';
     var toggleLabel = state.gameSubView === 'round' ? 'Scorecard' : 'Play';
     var toggleAction = state.gameSubView === 'round' ? 'show-scorecard' : 'show-round';
+    var canShowToggle = v === 'game' && (state.gameSubView === 'round' || (game && game.canEdit !== false));
     return (
       '<header class="top-bar">' +
         '<div class="top-bar-left">' +
@@ -4445,7 +4644,7 @@
             '<span class="brand-sub">' + escapeHtml(sub) + '</span>' +
           '</div>' +
         '</div>' +
-        (v === 'game'
+        (canShowToggle
           ? '<button class="icon-btn" data-action="' + toggleAction + '">' + toggleLabel + '</button>'
           : '') +
       '</header>'
@@ -4467,6 +4666,12 @@
       var agPlayersTitle = ag.players.length > 8
         ? (ag.players.length + ' Players · ' + ag.players.slice(0, 5).join(', ') + '…')
         : ag.players.join(' · ');
+      var agEditable = ag.canEdit !== false;
+      var agSub = agEditable ? 'round' : 'scorecard';
+      var agCta = agEditable ? ('Continue Round ' + (ag.nextRoundIndex + 1) + ' →') : 'View Scorecard →';
+      var agLockNote = !agEditable && ag.createdBy
+        ? '<div style="font-size:12px;opacity:0.86;margin-bottom:8px">🔒 Scored by ' + escapeHtml(ag.createdBy) + '</div>'
+        : '';
       html.push(
         '<div class="card hero-card">' +
           '<div class="hero-eyebrow">Game in Progress · ' + escapeHtml(ag.format + ' · ' + normalizeScoringSystem(ag.scoringSystem || ag.format)) + '</div>' +
@@ -4476,12 +4681,15 @@
             '<span>Round ' + (ag.nextRoundIndex + 1) + ' of ' + ag.totalRounds + ' (' + ag.completedRounds + ' done)</span>' +
             '<span>' + escapeHtml(leaderText) + '</span>' +
           '</div>' +
-          '<button class="btn btn-hero" data-action="open-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '" data-sub="round">' +
-            'Continue Round ' + (ag.nextRoundIndex + 1) + ' →' +
+          agLockNote +
+          '<button class="btn btn-hero" data-action="open-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '" data-sub="' + agSub + '">' +
+            agCta +
           '</button>' +
-          '<button class="btn btn-hero-danger" data-action="prompt-delete-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '">' +
-            'Delete Unfinished Game' +
-          '</button>' +
+          (agEditable
+            ? '<button class="btn btn-hero-danger" data-action="prompt-delete-game" data-tab="' + escapeHtml(ag.gameId || ag.tabName) + '">' +
+                'Delete Unfinished Game' +
+              '</button>'
+            : '') +
         '</div>'
       );
     } else {
@@ -4543,11 +4751,13 @@
           ? '<span>In progress · ' + escapeHtml(g.winner && g.winner !== 'N/A' ? 'Leading: ' + g.winner : 'Round ' + (g.completedRounds + 1)) + '</span>'
           : '<span>👑 ' + escapeHtml(g.winner || 'N/A') + ' · ' + g.winningScore + ' pts</span>';
 
+        var gCanOpenRound = g.inProgress && g.canEdit !== false;
+        var gLockPill = (g.inProgress && g.canEdit === false) ? '<span class="pill pill-muted">🔒</span>' : '';
         html.push(
-          '<button class="game-card" data-action="open-game" data-tab="' + escapeHtml(g.gameId || g.tabName) + '" data-sub="' + (g.inProgress ? 'round' : 'scorecard') + '">' +
+          '<button class="game-card" data-action="open-game" data-tab="' + escapeHtml(g.gameId || g.tabName) + '" data-sub="' + (gCanOpenRound ? 'round' : 'scorecard') + '">' +
             '<div class="game-card-top">' +
               '<span class="game-date">' + escapeHtml(formatGameLabel(g)) + '</span>' +
-              '<span class="pill-group">' + countPill + statusPill + '</span>' +
+              '<span class="pill-group">' + gLockPill + countPill + statusPill + '</span>' +
             '</div>' +
             '<div class="game-winner-line">' + winLine + '</div>' +
             '<div class="score-chips">' + chips + '</div>' +
@@ -4876,6 +5086,46 @@
     }
   }
 
+  function collapseStandingsInPlaceOnScroll() {
+    if (!state.standingsExpanded || state.view !== 'game' || state.gameSubView !== 'round') return;
+    if (typeof document === 'undefined' || !document.querySelector) return;
+    var wrap = document.querySelector('.standings-wrap');
+    if (!wrap || !wrap.getBoundingClientRect) return;
+    var wrapRect = wrap.getBoundingClientRect();
+    if (wrapRect.bottom > 60) return;
+
+    var anchor = document.querySelector('.round-bar') || document.querySelector('.phase-tabs');
+    var beforeTop = (anchor && anchor.getBoundingClientRect)
+      ? anchor.getBoundingClientRect().top
+      : null;
+    var beforeHeight = wrapRect.height;
+
+    state.standingsExpanded = false;
+    if (wrap.classList && typeof wrap.classList.remove === 'function') {
+      wrap.classList.remove('is-expanded');
+    }
+    var btn = document.querySelector('.standings-toggle-btn');
+    if (btn && typeof btn.setAttribute === 'function') {
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', 'Expand standings');
+    }
+
+    if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') return;
+    if (beforeTop !== null && anchor && anchor.getBoundingClientRect) {
+      var afterTop = anchor.getBoundingClientRect().top;
+      var shift = afterTop - beforeTop;
+      if (Math.abs(shift) > 0.5) {
+        window.scrollTo(0, Math.max(0, (window.scrollY || 0) + shift));
+      }
+    } else if (wrap.getBoundingClientRect) {
+      var afterHeight = wrap.getBoundingClientRect().height;
+      var delta = beforeHeight - afterHeight;
+      if (delta > 0.5) {
+        window.scrollTo(0, Math.max(0, (window.scrollY || 0) - delta));
+      }
+    }
+  }
+
   function renderSyncPill() {
     if (state.syncStatus === 'saving') {
       return '<span class="sync-pill sync-saving"><span class="spinner spinner-sm"></span> Saving…</span>';
@@ -4979,7 +5229,7 @@
       '<div class="phase-tabs">' +
         '<button class="phase-tab' + (state.phase === 'bid' ? ' active' : '') + '" data-action="set-phase" data-phase="bid">1. Bid</button>' +
         '<button class="phase-tab' + (state.phase === 'play' ? ' active' : '') + '" data-action="set-phase" data-phase="play">2. Play</button>' +
-        '<button class="phase-tab' + (state.phase === 'won' ? ' active' : '') + '" data-action="set-phase" data-phase="won">3. Score</button>' +
+        '<button class="phase-tab' + (state.phase === 'won' ? ' active' : '') + '" data-action="set-phase" data-phase="won">3. Review</button>' +
       '</div>'
     );
 
@@ -5083,6 +5333,7 @@
       var pct = Math.min(100, Math.round((playTotal / Math.max(1, cards)) * 100));
       var progCls = 'play-progress-fill' + (playTotal > cards ? ' over' : (playTotal === cards ? ' done' : ''));
       var tricksLeft = cards - playTotal;
+      var atTrickCap = playTotal >= cards;
 
       html.push(
         '<div class="sticky-hud">' +
@@ -5094,9 +5345,6 @@
             '<button class="pill-action-btn" data-action="play-undo"' + (state.trickHistory.length === 0 ? ' disabled' : '') + '>↶ Undo</button>' +
           '</div>' +
           '<div class="play-progress-track"><div class="' + progCls + '" style="width:' + pct + '%"></div></div>' +
-          (tricksLeft < 0
-            ? '<div class="hud-alert err"><span>' + Math.abs(tricksLeft) + ' extra ' + (Math.abs(tricksLeft) === 1 ? 'trick' : 'tricks') + '</span></div>'
-            : '') +
         '</div>'
       );
 
@@ -5135,7 +5383,7 @@
 
         html.push(
           '<div class="' + cardCls + '">' +
-            '<button class="play-card-main" data-action="play-add" data-p="' + pIdx + '">' +
+            '<button class="play-card-main" data-action="play-add" data-p="' + pIdx + '"' + (atTrickCap ? ' disabled' : '') + '>' +
               '<div class="play-count-box">' + wonNow + '</div>' +
               '<div class="play-meta">' +
                 '<div class="play-name-row">' +
@@ -5149,7 +5397,7 @@
             '</button>' +
             '<div class="play-controls">' +
               '<button class="play-step-btn" data-action="play-sub" data-p="' + pIdx + '"' + (wonNow <= 0 ? ' disabled' : '') + '>−1</button>' +
-              '<button class="play-add-btn" data-action="play-add" data-p="' + pIdx + '">+1</button>' +
+              '<button class="play-add-btn" data-action="play-add" data-p="' + pIdx + '"' + (atTrickCap ? ' disabled' : '') + '>+1</button>' +
             '</div>' +
           '</div>'
         );
@@ -5201,43 +5449,65 @@
         var hasBid = bVal !== null && bVal !== undefined;
         var hasWon = wVal !== null && wVal !== undefined;
         var curPts = priorTotals[pIdx] || 0;
+        var madeBid = hasBid && hasWon && bVal === wVal;
+        var missedBid = hasBid && hasWon && bVal !== wVal;
+        var isEditing = state.reviewEditPlayer === pIdx;
         var previewScore = (hasBid && hasWon) ? computeRoundScore(bVal, wVal, scoringSystem) : null;
-        var previewCls = 'preview-badge';
-        var previewTxt = hasBid ? ('Called ' + bVal) : 'Not called';
-        if (previewScore !== null) {
-          previewCls += (bVal === wVal) ? ' pos' : ' neg';
-          previewTxt = formatSigned(previewScore) + ' pts → ' + (curPts + previewScore);
-        }
 
-        var buttons = [];
-        for (var v = 0; v <= cards; v++) {
-          var isBidTarget = hasBid && v === bVal;
-          var isMiss = hasBid && wVal === v && v !== bVal;
-          var isFillHint = canAutoFillWon && pIdx === lastMissingWonIdx && v === remainingTricks;
-          buttons.push(
-            '<button class="num-btn' +
-              (wVal === v ? ' selected' : '') +
-              (isMiss ? ' is-won-miss' : '') +
-              (isBidTarget ? ' is-bid-target' : '') +
-              (isFillHint ? ' is-autofill-hint' : '') + '"' +
-              ' data-action="set-won" data-p="' + pIdx + '" data-v="' + v + '">' +
-              v +
-            '</button>'
-          );
+        var cardCls = 'review-card' +
+          (madeBid ? ' is-made' : (missedBid ? ' is-miss' : '')) +
+          (isEditing ? ' is-editing' : '');
+
+        var subTxt = (madeBid ? '✓ ' : '') +
+          (hasBid ? ('Called ' + bVal) : 'Not called') +
+          ' · Won ' + (hasWon ? wVal : '—');
+
+        var deltaTxt = previewScore !== null ? formatSigned(previewScore) : '—';
+        var totalTxt = previewScore !== null ? ('→ ' + (curPts + previewScore)) : (curPts + ' pts');
+
+        var gridHtml = '';
+        if (isEditing) {
+          var buttons = [];
+          for (var v = 0; v <= cards; v++) {
+            var isBidTarget = hasBid && v === bVal;
+            var isMiss = hasBid && wVal === v && v !== bVal;
+            var isFillHint = canAutoFillWon && pIdx === lastMissingWonIdx && v === remainingTricks;
+            buttons.push(
+              '<button class="num-btn' +
+                (wVal === v ? ' selected' : '') +
+                (isMiss ? ' is-won-miss' : '') +
+                (isBidTarget ? ' is-bid-target' : '') +
+                (isFillHint ? ' is-autofill-hint' : '') + '"' +
+                ' data-action="set-won" data-p="' + pIdx + '" data-v="' + v + '">' +
+                v +
+              '</button>'
+            );
+          }
+          gridHtml = '<div class="review-grid-wrap"><div class="num-grid">' + buttons.join('') + '</div></div>';
         }
 
         html.push(
-          '<div class="player-input-card' + (isDealer ? ' is-dealer' : (isLeads ? ' is-lead' : (hasWon ? ' is-complete' : ''))) + '">' +
-            '<div class="player-card-head">' +
-              '<div class="player-card-left">' +
-                '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
-                (hasBid ? '<span class="pill pill-green">Called ' + bVal + '</span>' : '<span class="pill pill-amber">Not called</span>') +
-                (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
-                (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
+          '<div class="' + cardCls + '">' +
+            '<div class="review-card-row">' +
+              '<div class="review-card-left">' +
+                '<div class="review-name-row">' +
+                  '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
+                  (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
+                  (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
+                '</div>' +
+                '<div class="review-sub">' + escapeHtml(subTxt) + '</div>' +
               '</div>' +
-              '<span class="' + previewCls + '">' + escapeHtml(previewTxt) + '</span>' +
+              '<div class="review-card-right">' +
+                '<div class="review-score-stack">' +
+                  '<span class="review-delta">' + escapeHtml(deltaTxt) + '</span>' +
+                  '<span class="review-total">' + escapeHtml(totalTxt) + '</span>' +
+                '</div>' +
+                '<button class="review-edit-btn' + (isEditing ? ' active' : '') + '" data-action="toggle-review-edit" data-p="' + pIdx + '">' +
+                  (isEditing ? 'Done' : 'Edit') +
+                '</button>' +
+              '</div>' +
             '</div>' +
-            '<div class="num-grid">' + buttons.join('') + '</div>' +
+            gridHtml +
           '</div>'
         );
       });
@@ -5274,7 +5544,7 @@
       var canForceSave = missingWons === 0 && remainingTricks !== 0 && !state.manualSaving;
       var savingRound = state.manualSaving && state.savingAction === 'save-round';
       var savingRoundForce = state.manualSaving && state.savingAction === 'save-round-force';
-      var ctaLabel = isLastRound ? 'Finish Game 🏆' : 'Save Round &amp; Next →';
+      var ctaLabel = isLastRound ? 'Finish Game 🏆' : 'Save &amp; Next Round Bidding →';
       footer =
         '<div class="sticky-footer">' +
           '<button class="btn btn-primary" data-action="save-round"' + (exactTricks && !state.manualSaving ? '' : ' disabled') + '>' +
@@ -5380,7 +5650,11 @@
 
   function renderScorecard(game) {
     var html = [];
-    var isEditable = true;
+    var isEditable = game.canEdit !== false;
+
+    if (!isEditable && game.lockReason === 'other_user') {
+      html.push('<div class="lock-banner">' + escapeHtml('🔒 Scored by ' + (game.createdBy || 'another user') + ' — read-only') + '</div>');
+    }
 
     html.push(
       '<div class="card">' +
@@ -5460,7 +5734,7 @@
       '<div class="card" style="padding:10px">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px">' +
           '<span class="field-label" style="margin:0">Round-by-Round Scorecard</span>' +
-          '<span style="font-size:11px;color:var(--muted)">Tap row to edit · <span class="lead-dot"></span> lead · <span class="dealer-dot"></span> dealer</span>' +
+          '<span style="font-size:11px;color:var(--muted)">' + (isEditable ? 'Tap row to edit · ' : '') + '<span class="lead-dot"></span> lead · <span class="dealer-dot"></span> dealer</span>' +
         '</div>' +
         '<div class="matrix-scroll">' +
           '<table class="matrix"><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
@@ -5486,10 +5760,15 @@
       '</div>'
     );
 
-    if (game.inProgress) {
+    if (game.inProgress && isEditable) {
       html.push(
-        '<div class="card">' +
-          '<span class="field-label">Danger Zone</span>' +
+        '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
+          '<span class="field-label" style="margin-bottom:2px">Game Actions</span>' +
+          (game.completedRounds > 0
+            ? '<button class="btn btn-amber-outline" data-action="prompt-end-early" data-tab="' + escapeHtml(game.tabName) + '">' +
+                'End Game Early (after R' + game.completedRounds + ')' +
+              '</button>'
+            : '') +
           '<button class="btn btn-danger-outline" data-action="prompt-delete-game" data-tab="' + escapeHtml(game.tabName) + '">' +
             'Delete Unfinished Game' +
           '</button>' +
@@ -5885,6 +6164,35 @@
     );
   }
 
+  function renderEndEarlyModal() {
+    var target = state.endEarlyTarget;
+    if (!target) return '';
+    return (
+      '<div class="modal-backdrop" data-action="close-modals">' +
+        '<div class="modal-sheet">' +
+          '<div class="modal-head">' +
+            '<h3 class="modal-title">End game early?</h3>' +
+            '<button class="move-btn" data-action="close-modals"' + (state.endingEarly ? ' disabled' : '') + '>✕</button>' +
+          '</div>' +
+          '<div style="font-size:14px;font-weight:700;margin-bottom:6px">' +
+            'Game ' + escapeHtml(target.tabName) + ' · ' + target.completedRounds + '/' + target.totalRounds + ' rounds complete' +
+          '</div>' +
+          '<div style="font-size:13px;color:var(--muted);margin-bottom:16px">' +
+            'Unplayed and incomplete rounds will be removed, and this game will be marked Complete in Summary with a note.' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px">' +
+            '<button class="btn btn-primary" data-action="confirm-end-early"' + (state.endingEarly ? ' disabled' : '') + '>' +
+              (state.endingEarly ? '<span class="spinner"></span> Ending…' : ('End After Round ' + target.completedRounds)) +
+            '</button>' +
+            '<button class="btn btn-secondary" data-action="close-modals"' + (state.endingEarly ? ' disabled' : '') + '>' +
+              'Cancel' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   function renderDeleteConfirmModal() {
     var target = state.deleteTarget;
     if (!target) return '';
@@ -5979,6 +6287,7 @@
       modals += renderRoundPickerModal(state.currentGame);
       modals += renderDealerPickerModal(state.currentGame);
     }
+    modals += renderEndEarlyModal();
     modals += renderDeleteConfirmModal();
     modals += renderImportRoundModal();
 
@@ -5999,6 +6308,7 @@
     if (action === 'go-home') {
       flushAutoSave(true);
       state.view = 'home';
+      state.standingsExpanded = false;
       state.roundPickerOpen = false;
       state.dealerPickerOpen = false;
       saveSessionLocal();
@@ -6006,6 +6316,7 @@
     } else if (action === 'go-leaderboard') {
       flushAutoSave(true);
       state.view = 'leaderboard';
+      state.standingsExpanded = false;
       saveSessionLocal();
       render();
     } else if (action === 'go-new-game') {
@@ -6252,6 +6563,7 @@
     } else if (action === 'show-scorecard') {
       flushAutoSave(true);
       state.gameSubView = 'scorecard';
+      state.standingsExpanded = false;
       saveSessionLocal();
       window.scrollTo(0, 0);
       render();
@@ -6269,15 +6581,24 @@
       } else if (nextPhase === 'play' && state.draftWons.some(function (v) { return v !== null && v !== undefined; })) {
         syncPlayCountsFromWons();
       }
+      state.reviewEditPlayer = null;
+      state.standingsExpanded = false;
       state.phase = nextPhase;
       saveSessionLocal();
+      render();
+    } else if (action === 'toggle-review-edit') {
+      var rep = Number(target.getAttribute('data-p'));
+      state.reviewEditPlayer = (state.reviewEditPlayer === rep) ? null : rep;
       render();
     } else if (action === 'play-add') {
       var pap = Number(target.getAttribute('data-p'));
       if (state.currentGame) {
+        var curCards = state.currentGame.rounds[state.currentRoundIndex].cards;
         if (state.playCounts.length !== state.currentGame.players.length) {
           state.playCounts = state.currentGame.players.map(function () { return 0; });
         }
+        var curPlayTotal = state.playCounts.reduce(function (acc, n) { return acc + (Number(n) || 0); }, 0);
+        if (curPlayTotal >= curCards) return;
         state.playCounts[pap] = (Number(state.playCounts[pap]) || 0) + 1;
         state.trickHistory.push(pap);
         state.playAnimPlayer = pap;
@@ -6333,6 +6654,8 @@
       }
     } else if (action === 'finish-play-round') {
       prefillWonsIfEmpty(true);
+      state.reviewEditPlayer = null;
+      state.standingsExpanded = false;
       state.phase = 'won';
       saveSessionLocal();
       window.scrollTo(0, 0);
@@ -6374,6 +6697,7 @@
         wons: state.draftWons.slice()
       }, function () {
         state.phase = 'play';
+        state.standingsExpanded = false;
         saveSessionLocal();
         window.scrollTo(0, 0);
       }, action);
@@ -6389,11 +6713,13 @@
       }, function (updated) {
         if (isLast && updated.completedRounds === updated.totalRounds) {
           state.view = 'complete';
+          state.standingsExpanded = false;
           saveSessionLocal();
         } else if (!isLast) {
           selectRound(ri + 1, 'bid', true);
           showToast('Round ' + (ri + 1) + ' saved');
         } else {
+          state.standingsExpanded = false;
           showToast('Round saved');
         }
         window.scrollTo(0, 0);
@@ -6413,13 +6739,59 @@
       state.dealerPickerOpen = true;
       render();
     } else if (action === 'close-modals') {
-      if (state.deleting) return;
+      if (state.deleting || state.endingEarly) return;
       if (target.classList.contains('modal-backdrop') && e.target !== target) return;
       state.roundPickerOpen = false;
       state.dealerPickerOpen = false;
+      state.endEarlyTarget = null;
       state.deleteTarget = null;
       state.importFlow.editingRoundIndex = null;
       render();
+    } else if (action === 'prompt-end-early') {
+      var eeTab = target.getAttribute('data-tab');
+      if (!state.currentGame || state.currentGame.tabName !== eeTab || !state.currentGame.inProgress || state.currentGame.completedRounds < 1) {
+        return;
+      }
+      state.endEarlyTarget = {
+        tabName: state.currentGame.tabName,
+        completedRounds: state.currentGame.completedRounds,
+        totalRounds: state.currentGame.totalRounds
+      };
+      state.endingEarly = false;
+      render();
+    } else if (action === 'confirm-end-early') {
+      var eeTarget = state.endEarlyTarget;
+      if (!eeTarget || state.endingEarly) return;
+      state.endingEarly = true;
+      render();
+      Api.call('endGameEarly', { tabName: eeTarget.tabName, gameId: eeTarget.tabName })
+        .then(function (res) {
+          clearDraftLocal(eeTarget.tabName);
+          if (state.autoSaveTimer && state.pendingAutoSave && state.pendingAutoSave.tabName === eeTarget.tabName) {
+            clearTimeout(state.autoSaveTimer);
+            state.autoSaveTimer = null;
+            state.pendingAutoSave = null;
+          }
+          state.endEarlyTarget = null;
+          state.endingEarly = false;
+          if (res && res.appData) {
+            state.appData = res.appData;
+          }
+          if (res && res.game) {
+            state.currentGame = res.game;
+          }
+          state.view = 'complete';
+          saveSessionLocal();
+          showToast('Game ended after Round ' + eeTarget.completedRounds);
+          window.scrollTo(0, 0);
+          render();
+        })
+        .catch(function (err) {
+          state.endingEarly = false;
+          state.endEarlyTarget = null;
+          showToast('Could not end game: ' + err.message);
+          render();
+        });
     } else if (action === 'prompt-delete-game') {
       var delTab = target.getAttribute('data-tab');
       var info = null;
@@ -6517,6 +6889,7 @@
         render();
       });
     } else if (action === 'edit-round') {
+      if (state.currentGame && state.currentGame.canEdit === false) return;
       state.gameSubView = 'round';
       selectRound(Number(target.getAttribute('data-ri')), 'bid');
       window.scrollTo(0, 0);
@@ -6604,6 +6977,10 @@
       if (btn) btn.click();
     }
   });
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('scroll', collapseStandingsInPlaceOnScroll, { passive: true });
+  }
 
   // Boot
   refreshAppData();

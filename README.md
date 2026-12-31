@@ -10,7 +10,7 @@ No external hosting, servers, or Google Cloud OAuth setup required — it runs i
   - `Games` stores game metadata (`game_id | date | scoring_system | format | player_count | rounds | notes`) with newest games at Row 2.
   - `Scores` stores one row per player per round (`game_id | round_index | cards | player | bid | won | lead | score`), using an open-ended `ARRAYFORMULA` in `Scores!H1` that automatically computes Quadratic and Linear scores.
   - `Summary` reconciles Game Log (`B6:...`) and Career Leaderboard (`B..J`, including **Bid Accuracy %**) dynamically whenever games are created, imported, or deleted.
-  - Automatically adds brand-new guest players (including Unicode/CJK names like `思斯`) to `Summary` Game Log columns and the Career Leaderboard.
+  - Automatically adds brand-new guest players (including Unicode/CJK names like `明`) to `Summary` Game Log columns and the Career Leaderboard.
   - Only ever writes to **Bid** (`E`) and **Won** (`F`) cells during play — never overwrites the `Scores!H` score formula.
 - **2 to 52 Players & Dynamic Round Scaling**:
   - Automatically caps max cards per round to `min(10, floor(52 / playerCount))`:
@@ -50,14 +50,22 @@ No external hosting, servers, or Google Cloud OAuth setup required — it runs i
 
 ## Local Preview & Testing
 
-Run a local preview (automatically runs a `localStorage`-backed mock preloaded with all 11 historical games from your export):
+Run the **Local Sheet Preview** (runs the real [apps-script/Code.gs](apps-script/Code.gs) backend against a persistent local `.local-sheet.json` copy of your workbook, with multi-account switching, network simulation, live Sheet Inspector at `/sheet`, CSV downloads, and one-click Reset):
 
 ```bash
-python3 -m http.server 8080 --directory apps-script
-# then open http://localhost:8080/Index.html
+# Auto-loads gitignored local-sheet.xlsx (or any *.xlsx in the repo root) if present,
+# otherwise falls back to the 4-game generic sample seed (persisted to .local-sheet.json)
+npm run preview
+
+# Or explicitly pass an exported .xlsx file (add --reset to replace an existing .local-sheet.json)
+npm run preview -- path/to/Tens.xlsx --reset
+
+# Open http://127.0.0.1:8765 (and http://127.0.0.1:8765/sheet for the live Sheet Inspector)
 ```
 
-Run the automated test suite (verifies `20261226` 7P `1-7-1`, `20261225`, all 11 seeded games & Bid Accuracy %, 2–52 player round scaling, `Code.gs` 3-sheet CRUD & `Err:539` resilience, Dealer Hook exemption, and Gemini import parsing):
+*(You can still open `apps-script/Index.html` statically with `python3 -m http.server`, which falls back to its built-in `localStorage` mock.)*
+
+Run the automated test suite (all generic fixtures — no personal scores committed):
 
 ```bash
 npm test

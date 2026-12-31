@@ -22,7 +22,7 @@ function createFrontendHarness() {
 
   const instrumented = scriptMatch[1].replace(
     '// Boot\n  refreshAppData();',
-    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
+    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, getReviewNumberWindow, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
   );
 
   let scrollCalls = [];
@@ -111,7 +111,7 @@ function createFrontendHarness() {
 // FE-01..FE-04: Home, Leaderboard & Delete Modal
 // ---------------------------------------------------------------------------
 
-test('FE-01..FE-03: Home lists 12 games newest-first & Leaderboard sorts all 6 pills', async () => {
+test('FE-01..FE-03: Home lists 4 sample games newest-first & Leaderboard sorts all 6 pills', async () => {
   const h = createFrontendHarness();
   const db = h.app.createSeedDatabase();
   h.app.state.appData = h.app.buildAppDataFromMockDb(db);
@@ -119,9 +119,40 @@ test('FE-01..FE-03: Home lists 12 games newest-first & Leaderboard sorts all 6 p
   h.app.state.view = 'home';
   h.app.render();
 
-  assert.match(h.root.innerHTML, /Recent Games \(12\)/);
-  assert.ok(h.root.innerHTML.indexOf('2026-12-28') < h.root.innerHTML.indexOf('2026-12-26'));
-  assert.ok(h.root.innerHTML.indexOf('2026-12-26') < h.root.innerHTML.indexOf('2018-07-29'));
+  assert.match(h.root.innerHTML, /Recent Games \(4\)/);
+  assert.ok(h.root.innerHTML.indexOf('2026-03-01') < h.root.innerHTML.indexOf('2026-02-15'));
+  assert.ok(h.root.innerHTML.indexOf('2026-02-15') < h.root.innerHTML.indexOf('2026-01-10'));
+  // Home has exactly one New Game button and no top-right .top-cta (both idle & with active game)
+  assert.doesNotMatch(h.root.innerHTML, /class="top-cta"/);
+  assert.equal((h.root.innerHTML.match(/data-action="go-new-game"/g) || []).length, 1);
+
+  h.app.state.appData.activeGames = [{
+    gameId: 'WIP1',
+    tabName: 'WIP1',
+    format: '10-1-10',
+    displayFormat: '',
+    scoringSystem: 'Quadratic',
+    players: ['Alice', '明'],
+    completedRounds: 0,
+    totalRounds: 19,
+    nextRoundIndex: 0,
+    leader: 'N/A',
+    winningScore: 0,
+    canEdit: true
+  }];
+  h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /class="top-cta"/);
+  assert.equal((h.root.innerHTML.match(/data-action="go-new-game"/g) || []).length, 1);
+  // 0 completed rounds -> does NOT show 10-1-10 · Quadratic in hero eyebrow
+  assert.doesNotMatch(h.root.innerHTML, /Game in Progress · 10-1-10 · Quadratic/);
+  assert.match(h.root.innerHTML, /Game in Progress · Quadratic/);
+
+  // 3 completed rounds (10, 9, 8) -> shows inferred 10-8 · Quadratic
+  h.app.state.appData.activeGames[0].displayFormat = '10-8';
+  h.app.state.appData.activeGames[0].completedRounds = 3;
+  h.app.render();
+  assert.match(h.root.innerHTML, /Game in Progress · 10-8 · Quadratic/);
+  h.app.state.appData.activeGames = [];
 
   h.click('go-leaderboard');
   for (const key of ['wins', 'winRate', 'avgScore', 'bidAccuracy', 'highScore', 'gamesPlayed']) {
@@ -142,30 +173,30 @@ test('FE-05..FE-09: New Game player clamping, guest add, seat reorder & toggles'
   h.app.state.loading = false;
   h.click('go-new-game');
 
-  ['Oliver', '思斯', 'Jeremy', 'Hilary', 'Michael'].forEach((n) => h.click('toggle-player', { 'data-name': n }));
+  ['Alice', '明', 'Dave', 'Carol', 'Bob'].forEach((n) => h.click('toggle-player', { 'data-name': n }));
   assert.equal(h.app.state.newGame.players.length, 5);
   assert.equal(h.app.state.newGame.maxCards, 10);
 
   // Adding 6th and 7th auto-clamps maxCards to 8 then 7
-  h.click('toggle-player', { 'data-name': 'Octavia' });
+  h.click('toggle-player', { 'data-name': 'Frank' });
   assert.equal(h.app.state.newGame.maxCards, 8);
-  h.click('toggle-player', { 'data-name': 'Luke' });
+  h.click('toggle-player', { 'data-name': 'Grace' });
   assert.equal(h.app.state.newGame.maxCards, 7);
 
   // Removing back to 5 raises maxCards back up
-  h.click('toggle-player', { 'data-name': 'Luke' });
-  h.click('toggle-player', { 'data-name': 'Octavia' });
+  h.click('toggle-player', { 'data-name': 'Grace' });
+  h.click('toggle-player', { 'data-name': 'Frank' });
   assert.equal(h.app.state.newGame.maxCards, 10);
 
   // Comma-separated guest add skips duplicates
-  h.input('guest-player-input', 'Alex, Maya, Oliver');
+  h.input('guest-player-input', 'Alex, Maya, Alice');
   h.click('add-guest');
-  assert.deepEqual(Array.from(h.app.state.newGame.players), ['Oliver', '思斯', 'Jeremy', 'Hilary', 'Michael', 'Alex', 'Maya']);
+  assert.deepEqual(Array.from(h.app.state.newGame.players), ['Alice', '明', 'Dave', 'Carol', 'Bob', 'Alex', 'Maya']);
   assert.equal(h.app.state.newGame.maxCards, 7);
 
   // Seat reorder & format/scoring toggles
   h.click('move-player', { 'data-idx': 1, 'data-dir': -1 });
-  assert.equal(h.app.state.newGame.players[0], '思斯');
+  assert.equal(h.app.state.newGame.players[0], '明');
   h.click('set-format-dir', { 'data-dir': 'up-down' });
   h.click('set-scoring-system', { 'data-val': 'Linear' });
   assert.equal(h.app.state.newGame.direction, 'up-down');
@@ -181,7 +212,7 @@ test('FE-05..FE-09: New Game player clamping, guest add, seat reorder & toggles'
 test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemption & To win edge cases', async () => {
   const h = createFrontendHarness();
   const db = h.app.createSeedDatabase();
-  const g28 = JSON.parse(JSON.stringify(db.games.find((g) => g.gameId === '20261228')));
+  const g28 = JSON.parse(JSON.stringify(db.games.find((g) => g.gameId === '20260301')));
   // Blank R1 (10 cards) so we can test full bidding progression
   g28.rounds[0].bids = [null, null, null, null, null];
   g28.rounds[0].wons = [null, null, null, null, null];
@@ -193,28 +224,56 @@ test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemptio
   h.app.selectRound(0, 'bid', true);
   h.app.render();
 
-  // R1 shows Change 1st lead pill & current points (no bare "—")
+  // R1 shows Change 1st lead pill, current points (no bare "—"), and soft-green pre-selected 0s
   assert.match(h.root.innerHTML, /Change 1st lead/);
   assert.doesNotMatch(h.root.innerHTML, /preview-badge[^>]*>—</);
   assert.match(h.root.innerHTML, /10 left to call/);
   assert.doesNotMatch(h.root.innerHTML, /Dealer hook/i);
+  assert.equal((h.root.innerHTML.match(/num-btn selected is-preselected" data-action="set-bid" data-p="\d+" data-v="0"/g) || []).length, 5);
+  assert.deepEqual(Array.from(h.app.state.draftBids), [0, 0, 0, 0, 0]);
+  assert.doesNotMatch(h.root.innerHTML, /hud-calls-line/);
+  // Primary CTA enabled right away for an all-zero round
+  assert.doesNotMatch(h.root.innerHTML, /data-action="save-bids" disabled/);
 
-  // Enter 2, 2, 2, 2 -> last bidder's "2" gets dashed amber warning, still clickable
+  // Enter 2, 2, 2, 2 -> removes is-preselected for those 4; dealer's (p4) "2" gets dashed amber warning
   [0, 1, 2, 3].forEach((p) => h.click('set-bid', { 'data-p': p, 'data-v': 2 }));
+  assert.equal((h.root.innerHTML.match(/num-btn selected is-preselected"/g) || []).length, 1);
   assert.match(h.root.innerHTML, /2 left to call/);
   assert.match(h.root.innerHTML, /is-equal-warn" data-action="set-bid" data-p="4" data-v="2"/);
+  assert.match(h.root.innerHTML, /hud-calls-line/);
 
-  // Tap equalizing 2 -> EQUAL + inline warning + clean Save anyway override button
+  // Out-of-order bidding: leave a non-dealer (p0) unconfirmed while dealer (p4) & others bid -> warning stays ONLY on dealer (p4)
+  h.storage.clear();
+  g28.rounds[0].bids = [null, null, null, null, null];
+  h.app.selectRound(0, 'bid', true);
+  [1, 2, 3, 4].forEach((p) => h.click('set-bid', { 'data-p': p, 'data-v': 2 }));
+  assert.doesNotMatch(h.root.innerHTML, /is-equal-warn" data-action="set-bid" data-p="0"/);
+  assert.match(h.root.innerHTML, /is-equal-warn" data-action="set-bid" data-p="4" data-v="4"/);
+
+  // Restore 2,2,2,2,0 then tap dealer's equalizing 2 -> EQUAL + inline warning + clean Save anyway override button
+  h.storage.clear();
+  g28.rounds[0].bids = [null, null, null, null, null];
+  h.app.selectRound(0, 'bid', true);
+  [0, 1, 2, 3].forEach((p) => h.click('set-bid', { 'data-p': p, 'data-v': 2 }));
   h.click('set-bid', { 'data-p': 4, 'data-v': 2 });
   assert.match(h.root.innerHTML, />EQUAL</);
   assert.match(h.root.innerHTML, /Total called = # tricks/);
   assert.match(h.root.innerHTML, /data-action="save-bids-force">Save anyway</);
 
-  // Override saves & advances to 2. Play
-  h.app.Api.call = () => Promise.resolve({ ok: true, game: g28 });
+  // Override advances IMMEDIATELY to 2. Play in background while saveRound is still in flight
+  let resolveBidSave;
+  h.app.Api.call = (method) => {
+    if (method === 'saveRound') return new Promise((r) => { resolveBidSave = r; });
+    return Promise.resolve({ ok: true });
+  };
   h.click('save-bids-force');
+  assert.equal(h.app.state.phase, 'play'); // synchronous — no wait!
+  assert.equal(h.app.state.syncStatus, 'saving');
+  assert.deepEqual(Array.from(h.app.state.currentGame.rounds[0].bids), [2, 2, 2, 2, 2]);
   await h.flushMicrotasks();
-  assert.equal(h.app.state.phase, 'play');
+  resolveBidSave({ ok: true, game: JSON.parse(JSON.stringify(h.app.state.currentGame)) });
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.syncStatus, 'saved');
 
   // R2 has NO Change 1st lead button
   h.app.selectRound(1, 'bid', true);
@@ -244,7 +303,7 @@ test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemptio
 test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectional sync', async () => {
   const h = createFrontendHarness();
   const db = h.app.createSeedDatabase();
-  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
   g.rounds[0].bids = [2, 2, 1, 2, 1];
   g.rounds[0].wons = [null, null, null, null, null];
   g.rounds[0].scores = [0, 0, 0, 0, 0];
@@ -276,36 +335,76 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   h.click('play-add', { 'data-p': 2 }); // blocked by handler guard
   assert.deepEqual(Array.from(h.app.state.playCounts), [2, 0, 8, 0, 0]);
 
-  // Finish Round -> copies playCounts to draftWons with Pre-filled from Play banner & compact review cards
+  // Auto-fill >=40px buttons filling available width & fixed 3-col Review alignment filling middle space
+  assert.match(h.html, /\.num-grid\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fill,\s*minmax\(40px,\s*1fr\)\)/);
+  assert.match(h.html, /\.review-btn-grid\s*\{[^}]*grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(h.html, /\.review-card-row\s*\{[^}]*grid-template-columns:\s*104px 1fr 48px/);
+  assert.match(h.html, /\.review-card-left\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(h.html, /\.review-sub\s*\{[^}]*flex-wrap:\s*nowrap/);
+  assert.doesNotMatch(h.html, /\.review-expanded-grid/);
+
+  // Finish Round -> copies playCounts to draftWons with Pre-filled from Play banner & aligned review button grids
   h.click('finish-play-round');
   assert.equal(h.app.state.phase, 'won');
+  assert.equal(h.app.state.wonPrefillSource, 'play');
   assert.deepEqual(Array.from(h.app.state.draftWons), [2, 0, 8, 0, 0]);
-  assert.match(h.root.innerHTML, /Pre-filled from Play/);
+  assert.doesNotMatch(h.root.innerHTML, /Pre-filled from Play/);
+  assert.doesNotMatch(h.root.innerHTML, /✓ Called/); // green tick removed from Review cards
   assert.equal((h.root.innerHTML.match(/class="review-card(?:\s|")/g) || []).length, 5);
-  assert.equal((h.root.innerHTML.match(/class="num-grid"/g) || []).length, 0);
+  assert.equal((h.root.innerHTML.match(/class="review-btn-grid"/g) || []).length, 5);
+  assert.doesNotMatch(h.root.innerHTML, /toggle-review-edit/);
+  assert.equal((h.root.innerHTML.match(/data-action="toggle-review-expand"/g) || []).length, 5);
+  assert.doesNotMatch(h.root.innerHTML, /is-preselected/); // from Play, not preselected bids
   assert.match(h.root.innerHTML, /Save &amp; Next Round Bidding →/);
 
-  // Tap Edit on p2 -> expands ONLY p2's num-grid, then edit won -> updates playCounts & shows mismatch
-  h.click('toggle-review-edit', { 'data-p': 2 });
-  assert.equal((h.root.innerHTML.match(/class="num-grid"/g) || []).length, 1);
-  assert.match(h.root.innerHTML, /review-edit-btn active" data-action="toggle-review-edit" data-p="2">Done</);
+  // Window helper edge cases: collapsed shows 5-number window; expanded returns full 0..k order
+  const norm = (x) => JSON.parse(JSON.stringify(x));
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(5, 2, false)), { values: [0, 1, 2, 3, 4, 5], isTruncated: false, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 0, false)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 2, false)), { values: [0, 1, 2, 3, 4], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, false)), { values: [3, 4, 5, 6, 7], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 9, false)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 10, false)), { values: [6, 7, 8, 9, 10], isTruncated: true, canCollapse: false });
+  assert.deepEqual(norm(h.app.getReviewNumberWindow(10, 5, true)), { values: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], isTruncated: false, canCollapse: true });
+
+  // Expand p2 -> renders [0..4] [▴] on Row 1 (same spot as ···), then [5..10] on Row 2
+  h.click('toggle-review-expand', { 'data-p': 2 });
+  assert.equal((h.root.innerHTML.match(/class="review-btn-grid"/g) || []).length, 5);
+  assert.equal(h.app.state.reviewExpandedPlayers[2], true);
+  assert.match(h.root.innerHTML, /data-action="toggle-review-expand" data-p="2" aria-label="Show fewer numbers">▴</);
+  const p2ZeroIdx = h.root.innerHTML.indexOf('data-action="set-won" data-p="2" data-v="0"');
+  const p2FourIdx = h.root.innerHTML.indexOf('data-action="set-won" data-p="2" data-v="4"');
+  const p2ExpandIdx = h.root.innerHTML.indexOf('data-action="toggle-review-expand" data-p="2"');
+  const p2FiveIdx = h.root.innerHTML.indexOf('data-action="set-won" data-p="2" data-v="5"');
+  const p2TenIdx = h.root.innerHTML.indexOf('data-action="set-won" data-p="2" data-v="10"');
+  assert.ok(p2ZeroIdx < p2FourIdx && p2FourIdx < p2ExpandIdx && p2ExpandIdx < p2FiveIdx && p2FiveIdx < p2TenIdx);
   h.click('set-won', { 'data-p': 2, 'data-v': 1 });
   assert.equal(h.app.state.playCounts[2], 1);
   assert.match(h.root.innerHTML, /Tricks won \(3\) ≠ 10 dealt/);
   assert.match(h.root.innerHTML, /data-action="save-round-force">Save anyway</);
+  h.click('toggle-review-expand', { 'data-p': 2 });
+  assert.equal((h.root.innerHTML.match(/class="review-btn-grid"/g) || []).length, 5);
+  assert.match(h.root.innerHTML, /data-action="toggle-review-expand" data-p="2" aria-label="Show all numbers">···</);
 
-  // Switch back to 2. Play & tap +1 -> updates draftWons too!
+  // Switch back to 2. Play & tap +1 -> updates draftWons too and clears expanded state
   h.click('set-phase', { 'data-phase': 'play' });
-  assert.equal(h.app.state.reviewEditPlayer, null);
+  assert.deepEqual(Object.keys(h.app.state.reviewExpandedPlayers), []);
   h.click('play-add', { 'data-p': 1 });
   assert.equal(h.app.state.playCounts[1], 1);
   assert.equal(h.app.state.draftWons[1], 1);
 
-  // Clear resets both draftWons and playCounts
+  // Clear resets both draftWons and playCounts; going straight to 3. Review prefills from bids with soft-green is-preselected
   h.click('set-phase', { 'data-phase': 'won' });
   h.click('clear-wons');
   assert.deepEqual(Array.from(h.app.state.draftWons), [null, null, null, null, null]);
   assert.deepEqual(Array.from(h.app.state.playCounts), [0, 0, 0, 0, 0]);
+  h.click('set-phase', { 'data-phase': 'bid' });
+  h.click('set-phase', { 'data-phase': 'won' });
+  assert.equal(h.app.state.wonPrefillSource, 'bids');
+  assert.doesNotMatch(h.root.innerHTML, /Pre-filled from bids/);
+  assert.equal((h.root.innerHTML.match(/num-btn selected is-preselected is-bid-target" data-action="set-won"/g) || []).length, 5);
+  h.click('set-won', { 'data-p': 0, 'data-v': 2 });
+  assert.equal((h.root.innerHTML.match(/num-btn selected is-preselected is-bid-target" data-action="set-won"/g) || []).length, 4);
 });
 
 // ---------------------------------------------------------------------------
@@ -316,7 +415,7 @@ test('FE-25..FE-29: standings no-duplication, round picker, scorecard, retry & s
   const h = createFrontendHarness();
   const db = h.app.createSeedDatabase();
   h.app.state.appData = h.app.buildAppDataFromMockDb(db);
-  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
   g.inProgress = true;
   g.canEdit = true;
   g.lockReason = null;
@@ -358,7 +457,7 @@ test('FE-25..FE-29: standings no-duplication, round picker, scorecard, retry & s
   await h.flushMicrotasks();
   assert.equal(h.app.state.syncStatus, 'error');
   assert.match(h.root.innerHTML, /Unsaved · Retry/);
-  assert.ok(h.app.loadRoundDraftLocal('20261228', 0));
+  assert.ok(h.app.loadRoundDraftLocal('20260301', 0));
 
   const fixed = JSON.parse(JSON.stringify(g));
   fixed.rounds[0].bids[0] = 4;
@@ -366,27 +465,27 @@ test('FE-25..FE-29: standings no-duplication, round picker, scorecard, retry & s
   h.click('retry-sync');
   await h.flushMicrotasks();
   assert.equal(h.app.state.syncStatus, 'saved');
-  assert.equal(h.app.loadRoundDraftLocal('20261228', 0), null);
+  assert.equal(h.app.loadRoundDraftLocal('20260301', 0), null);
 
   // Session saved & restorable
   const session = h.app.loadSessionLocal();
   assert.equal(session.view, 'game');
-  assert.equal(session.tabName, '20261228');
+  assert.equal(session.tabName, '20260301');
 });
 
 test('FE-28: Paper Sheet Import parses pairs, prose JSON, clamps format & flags warnings', () => {
   const h = createFrontendHarness();
-  const known = ['Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay'];
+  const known = ['Alice', '明', 'Bob', 'Carol', 'Dave', 'Eve'];
 
   // Invalid JSON throws clean message
   assert.throws(() => h.app.parseImportedGameJson('no json here', known), /No JSON object found/);
 
   // Prose-wrapped JSON with pairs + oversized format clamped to 52/6 = 8
   const raw = 'Here is the sheet:\n```json\n' + JSON.stringify({
-    date: '2026-12-28',
+    date: '2026-03-01',
     format: '10-1-10',
-    players: ['oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay'],
-    firstDealer: 'Orbay',
+    players: ['alice', '明', 'Bob', 'Carol', 'Dave', 'Eve'],
+    firstDealer: 'Eve',
     rounds: [
       { cards: 8, pairs: [[1, 1], [1, 1], [2, 2], [2, 2], [1, 1], [1, 1]] }, // bids sum to 8 (equals cards dealt)
       { cards: 7, pairs: [[1, 1], [1, 0], [1, 1], [1, 1], [1, 1], [1, 1]] }  // wons sum to 6 != 7
@@ -396,7 +495,7 @@ test('FE-28: Paper Sheet Import parses pairs, prose JSON, clamps format & flags 
   const draft = h.app.parseImportedGameJson(raw, known);
   assert.equal(draft.format, '8-1-8');
   assert.equal(draft.firstLeadIndex, 0);
-  assert.equal(draft.players[1], '思斯');
+  assert.equal(draft.players[1], '明');
   const analysis = h.app.analyzeImportedGame(draft);
   assert.equal(analysis.warnings.length, 2);
   assert.match(analysis.warnings[0].text, /equals cards dealt/);
@@ -415,32 +514,32 @@ test('FE-31..FE-35: New Game lead picker, direction arrow dropdown, calls line, 
 
   // 1. New Game Setup: set-first-lead persists & follows player across move-player
   h.click('go-new-game');
-  ['Oliver', '思斯', 'Jeremy', 'Hilary', 'Michael'].forEach((n) => h.click('toggle-player', { 'data-name': n }));
-  h.click('set-first-lead', { 'data-idx': 2 }); // Jeremy
+  ['Alice', '明', 'Dave', 'Carol', 'Bob'].forEach((n) => h.click('toggle-player', { 'data-name': n }));
+  h.click('set-first-lead', { 'data-idx': 2 }); // Dave
   assert.equal(h.app.state.newGame.firstLeadIndex, 2);
   assert.equal(h.app.loadNewGameDraftLocal().firstLeadIndex, 2);
   assert.match(h.root.innerHTML, /lead-select-btn active[^>]*data-idx="2"[^>]*>✓ Leads</);
 
-  h.click('move-player', { 'data-idx': 2, 'data-dir': -1 }); // move Jeremy up to idx 1
-  assert.equal(h.app.state.newGame.players[1], 'Jeremy');
+  h.click('move-player', { 'data-idx': 2, 'data-dir': -1 }); // move Dave up to idx 1
+  assert.equal(h.app.state.newGame.players[1], 'Dave');
   assert.equal(h.app.state.newGame.firstLeadIndex, 1);
 
   // Removing player before lead shifts index cleanly
-  h.click('toggle-player', { 'data-name': 'Oliver' });
-  assert.equal(h.app.state.newGame.players[0], 'Jeremy');
+  h.click('toggle-player', { 'data-name': 'Alice' });
+  assert.equal(h.app.state.newGame.players[0], 'Dave');
   assert.equal(h.app.state.newGame.firstLeadIndex, 0);
 
-  // 2. Round direction arrows & dropdown label ("8 ↓ to Jeremy") + grid icon
-  const g28 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  // 2. Round direction arrows & dropdown label ("8 ↓ to Dave") + grid icon
+  const g28 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
   assert.equal(h.app.getRoundDirectionArrow(g28, 0), '↓');  // 10 -> 9
   assert.equal(h.app.getRoundDirectionArrow(g28, 2), '↓');  // 8 -> 7
   assert.equal(h.app.getRoundDirectionArrow(g28, 9), '');   // 1 pivot
   assert.equal(h.app.getRoundDirectionArrow(g28, 10), '↑'); // 2 -> 3
   assert.equal(h.app.getRoundDirectionArrow(g28, 18), '↑'); // 10 (from 9)
-  assert.equal(h.app.formatRoundDropdownLabel(g28, 0), '↓ 10 to 思斯');
-  assert.equal(h.app.formatRoundDropdownLabel(g28, 2), '↓ 8 to Oliver');
+  assert.equal(h.app.formatRoundDropdownLabel(g28, 0), '↓ 10 to Alice');
+  assert.equal(h.app.formatRoundDropdownLabel(g28, 2), '↓ 8 to Carol');
 
-  const g26 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261226'))); // 1-7-1
+  const g26 = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260215'))); // 1-7-1
   assert.equal(h.app.getRoundDirectionArrow(g26, 0), '↑');  // 1 -> 2
   assert.equal(h.app.getRoundDirectionArrow(g26, 6), '');   // 7 peak pivot
   assert.equal(h.app.getRoundDirectionArrow(g26, 7), '↓');  // 6 -> 5
@@ -455,14 +554,14 @@ test('FE-31..FE-35: New Game lead picker, direction arrow dropdown, calls line, 
   h.app.selectRound(0, 'bid', true);
   h.app.render();
 
-  assert.match(h.root.innerHTML, /↓ 10 to 思斯/);
+  assert.match(h.root.innerHTML, /↓ 10 to Alice/);
   assert.match(h.root.innerHTML, /<svg width="14" height="14"/);
   assert.doesNotMatch(h.root.innerHTML, /hud-calls-line/);
 
   h.click('set-bid', { 'data-p': 0, 'data-v': 3 });
-  assert.match(h.root.innerHTML, /hud-calls-line.*思斯.*3/);
+  assert.match(h.root.innerHTML, /hud-calls-line.*Alice.*3/);
   h.click('set-bid', { 'data-p': 1, 'data-v': 2 });
-  assert.match(h.root.innerHTML, /hud-calls-line.*思斯.*3.*Michael.*2/);
+  assert.match(h.root.innerHTML, /hud-calls-line.*Alice.*3.*Bob.*2/);
 
   // 4. 2. Play blue last-trick highlight + Undo moves highlight + press pop class
   h.app.selectRound(0, 'play', true);
@@ -530,7 +629,7 @@ test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, en
   // FE-37: Stale New Game draft date bumped to today
   h.storage.set('tens_new_game_draft_v1', JSON.stringify({
     dateStr: '2020-01-01',
-    players: ['Oliver', '思斯'],
+    players: ['Alice', '明'],
     guestInput: '',
     firstLeadIndex: 0,
     direction: 'down-up',
@@ -541,7 +640,7 @@ test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, en
   assert.equal(h.app.state.newGame.dateStr, h.app.getTodayIso());
 
   // FE-38: Standings collapse on scroll out-of-view (in-place, anchor-compensated) & on tab change
-  const wip = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20261228')));
+  const wip = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
   wip.rounds[18].bids = [null, null, null, null, null];
   wip.rounds[18].wons = [null, null, null, null, null];
   wip.rounds[18].scores = [0, 0, 0, 0, 0];
@@ -661,4 +760,66 @@ test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, en
   assert.doesNotMatch(h.root.innerHTML, /End Game Early/);
   assert.doesNotMatch(h.root.innerHTML, /Delete Unfinished Game/);
   assert.doesNotMatch(h.root.innerHTML, /data-action="edit-round"/);
+});
+
+test('FE-41: save-round advances optimistically in background without clobbering next round & surfaces errors', async () => {
+  const h = createFrontendHarness();
+  const db = h.app.createSeedDatabase();
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
+  g.rounds[0].bids = [2, 2, 2, 2, 1];
+  g.rounds[0].wons = [null, null, null, null, null];
+  g.rounds[1].bids = [null, null, null, null, null];
+  g.rounds[1].wons = [null, null, null, null, null];
+  g.inProgress = true;
+  g.canEdit = true;
+  g.lockReason = null;
+  h.app.state.currentGame = g;
+  h.app.state.loading = false;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'round';
+  h.app.selectRound(0, 'won', true);
+  h.app.state.draftWons = [2, 2, 2, 2, 2];
+  h.app.render();
+
+  const resolvers = [];
+  const rejectors = [];
+  h.app.Api.call = (method) => {
+    if (method === 'saveRound') {
+      return new Promise((resolve, reject) => {
+        resolvers.push(resolve);
+        rejectors.push(reject);
+      });
+    }
+    return Promise.resolve({ ok: true });
+  };
+
+  const staleSnapshot = JSON.parse(JSON.stringify(g));
+  staleSnapshot.rounds[1].bids = [null, null, null, null, null];
+
+  // Tap Save & Next Round Bidding -> advances synchronously to R2 before RPC finishes
+  h.click('save-round');
+  assert.equal(h.app.state.currentRoundIndex, 1);
+  assert.equal(h.app.state.phase, 'bid');
+  assert.equal(h.app.state.syncStatus, 'saving');
+  assert.match(h.root.innerHTML, /Saving…/);
+
+  // Immediately bid on R2 while R1 save is still in flight
+  h.click('set-bid', { 'data-p': 0, 'data-v': 3 });
+  assert.equal(h.app.state.draftBids[0], 3);
+
+  // R1 resolves with stale R2 data -> MUST NOT clobber R2's in-progress draft
+  await h.flushMicrotasks();
+  resolvers[0]({ ok: true, game: staleSnapshot });
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.draftBids[0], 3);
+
+  // Flush R2 save and simulate failure -> surfaces error & Unsaved · Retry even after moving on
+  h.app.state.syncStatus = 'dirty';
+  const r2Failed = h.app.flushAutoSave(true);
+  await h.flushMicrotasks();
+  const lastReject = rejectors[rejectors.length - 1];
+  if (lastReject) lastReject(new Error('Network down'));
+  await r2Failed;
+  assert.equal(h.app.state.syncStatus, 'error');
+  assert.match(h.root.innerHTML, /Unsaved · Retry/);
 });

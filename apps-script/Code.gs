@@ -168,6 +168,31 @@ function parseFormatToCards(formatStr, fallbackMaxCards) {
   return buildCardsSequence(fallbackMaxCards || DEFAULT_MAX_CARDS, DEFAULT_DIRECTION);
 }
 
+function inferFormatFromCards(cardsList) {
+  var seq = [];
+  for (var i = 0; i < (cardsList || []).length; i++) {
+    var v = Number(cardsList[i]);
+    if (!isFinite(v)) continue;
+    if (seq.length === 0 || seq[seq.length - 1] !== v) {
+      seq.push(v);
+    }
+  }
+  if (seq.length === 0) return '';
+  if (seq.length === 1) return String(seq[0]);
+  var points = [seq[0]];
+  var prevDir = seq[1] > seq[0] ? 1 : -1;
+  for (var j = 2; j < seq.length; j++) {
+    var diff = seq[j] - seq[j - 1];
+    var dir = diff > 0 ? 1 : (diff < 0 ? -1 : 0);
+    if (dir !== 0 && dir !== prevDir) {
+      points.push(seq[j - 1]);
+      prevDir = dir;
+    }
+  }
+  points.push(seq[seq.length - 1]);
+  return points.join('-');
+}
+
 function normalizeScoringSystem_(val) {
   return String(val || DEFAULT_SCORING).toLowerCase().indexOf('linear') !== -1
     ? 'Linear'
@@ -651,6 +676,13 @@ function buildGameObject_(meta, scoreRows, currentUserEmail) {
   }
 
   var totalRounds = rounds.length || meta.roundsCount;
+  var completedCards = [];
+  for (var ci = 0; ci < rounds.length; ci++) {
+    if (rounds[ci].isComplete) {
+      completedCards.push(rounds[ci].cards);
+    }
+  }
+  var displayFormat = inferFormatFromCards(completedCards);
   var firstLeadIndex = rounds.length > 0 ? rounds[0].leadIndex : 0;
   var firstDealerIndex = playerCount > 0 ? (firstLeadIndex - 1 + playerCount) % playerCount : 0;
   var winner = computeWinner(players, totalScores);
@@ -664,6 +696,7 @@ function buildGameObject_(meta, scoreRows, currentUserEmail) {
     dateStr: meta.dateStr,
     scoringSystem: scoringSystem,
     format: meta.format,
+    displayFormat: displayFormat,
     playerCount: playerCount,
     players: players,
     firstLeadIndex: firstLeadIndex,
@@ -1050,6 +1083,7 @@ function getAppData() {
       tabName: game.gameId,
       dateStr: game.dateStr,
       format: game.format,
+      displayFormat: game.displayFormat,
       scoringSystem: game.scoringSystem,
       playerCount: game.playerCount,
       winner: game.winner,
@@ -1071,6 +1105,7 @@ function getAppData() {
         tabName: game.gameId,
         dateStr: game.dateStr,
         format: game.format,
+        displayFormat: game.displayFormat,
         scoringSystem: game.scoringSystem,
         playerCount: game.playerCount,
         players: game.players.slice(),
@@ -1503,8 +1538,16 @@ function endGameEarly(payload) {
     }
 
     var originalTotal = game.totalRounds;
+    var completedCards = [];
+    for (var cc = 0; cc < game.rounds.length; cc++) {
+      if (game.rounds[cc].isComplete) {
+        completedCards.push(game.rounds[cc].cards);
+      }
+    }
+    var inferredFormat = inferFormatFromCards(completedCards) || meta.format;
     var updatedNotes = meta.notes.slice();
     updatedNotes.push('- Ended early after R' + game.completedRounds + ' of ' + originalTotal);
+    data.gamesSheet.getRange(meta.rowNumber, 4).setNumberFormat('@').setValue(inferredFormat);
     data.gamesSheet.getRange(meta.rowNumber, 6).setValue(game.completedRounds);
     data.gamesSheet.getRange(meta.rowNumber, 7).setValue(updatedNotes.join('\n'));
     SpreadsheetApp.flush();
@@ -1596,6 +1639,7 @@ if (typeof module !== 'undefined' && module.exports) {
     getMaxCardsForPlayers: getMaxCardsForPlayers,
     buildCardsSequence: buildCardsSequence,
     parseFormatToCards: parseFormatToCards,
+    inferFormatFromCards: inferFormatFromCards,
     computeRoundScore: computeRoundScore,
     computeWinner: computeWinner,
     toNullableNumber_: toNullableNumber_,

@@ -3,6 +3,10 @@ node_modules/
 .clasprc.json
 .env
 .env.*
+.local-sheet.json
+.local-sheet*.json
+*.xlsx
+*.xls
 *.log
 .DS_Store
 Thumbs.db

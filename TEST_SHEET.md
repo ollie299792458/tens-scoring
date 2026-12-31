@@ -13,16 +13,19 @@ node --test tests/scoring.test.mjs
 node --test tests/frontend.test.mjs
 node --test tests/spreadsheet.test.mjs
 
-# Run local mobile preview in a browser (mock backend)
-python3 -m http.server 8765 --directory apps-script
-# Open http://localhost:8765/Index.html at 390×844
+# Run local mobile preview backed by the real Code.gs + persistent local sheet copy
+npm run preview
+# Or seed from an exported .xlsx file:
+npm run preview -- path/to/Tens.xlsx
+# Open http://127.0.0.1:8765 at 390×844 (live Sheet Inspector at /sheet)
 ```
 
 | Suite | File | Focus |
 | --- | --- | --- |
-| Core Scoring & Helpers | [tests/scoring.test.mjs](tests/scoring.test.mjs) | Quadratic/Linear math, 12 seeded Excel games, 2–52P scaling, draft/auto-save races |
-| Frontend & Live Round UX | [tests/frontend.test.mjs](tests/frontend.test.mjs) | Full DOM/event interactions across Home, Leaderboard, New Game, `1. Bid`/`2. Play`/`3. Score`, `To win`, Import, error/retry |
+| Core Scoring & Helpers | [tests/scoring.test.mjs](tests/scoring.test.mjs) | Quadratic/Linear math, generic sample seed consistency, 2–52P scaling, draft/auto-save races |
+| Frontend & Live Round UX | [tests/frontend.test.mjs](tests/frontend.test.mjs) | Full DOM/event interactions across Home, Leaderboard, New Game, `1. Bid`/`2. Play`/`3. Review`, `To win`, Import, error/retry |
 | Spreadsheet Interactions | [tests/spreadsheet.test.mjs](tests/spreadsheet.test.mjs) | Append-only `Games`/`Scores`, `Scores!H1` `ARRAYFORMULA` safety, `Summary` auto-sync/new-player extension, interleaved rows, guards |
+| Local Sheet Preview Harness | [tests/preview.test.mjs](tests/preview.test.mjs) | JSON persistence, `.xlsx` reader, HTTP CRUD + locking, `preview-bridge.js` client shim, restarts & `--xlsx` reset |
 
 ---
 
@@ -32,7 +35,7 @@ python3 -m http.server 8765 --directory apps-script
 
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
-| **FE-01** | Home game list | Boot app with default seed | Lists all 12 games **newest-first** (`2026-12-28` first, winner `Michael · 170 pts`, `2018-07-29` last). | Automated (`frontend`, `scoring`) |
+| **FE-01** | Home game list | Boot app with default generic seed | Lists all 4 generic sample games **newest-first** (`2026-03-01` first, `2026-01-10` last). | Automated (`frontend`, `scoring`) |
 | **FE-02** | Active game hero | Have an in-progress game | Hero card shows format, scoring system, progress bar, `Round X of Y`, leader, `Continue Round X →`, and `Delete Unfinished Game`. | Automated (`frontend`) |
 | **FE-03** | Leaderboard sort pills | Open Leaderboard; tap each sort pill (`Wins`, `Win %`, `Avg Score`, `Accuracy`, `Best`, `Games`) | Cards re-sort descending by selected metric with ties broken by wins then average score; active pill highlighted. | Automated (`frontend`) |
 | **FE-04** | Completed-only career stats | Create an unfinished game with partial rounds | Career `Games Played`, `Wins`, `Avg Score`, `High`, `Low`, and `Total` remain unchanged; `Bid Accuracy %` reflects scored rounds. | Automated (`scoring`, `spreadsheet`) |
@@ -42,7 +45,7 @@ python3 -m http.server 8765 --directory apps-script
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
 | **FE-05** | Player toggle & clamping | Select 5P → add 6th (`maxCards` = `8`) → add 7th (`7`) → remove 7th → remove 6th | `maxCards` auto-clamps to `floor(52 / N)` when adding and raises back when removing players at the previous cap. | Automated (`frontend`) |
-| **FE-06** | Guest players | Type `Alex, Maya, Oliver` and tap `+ Add` | Adds `Alex` and `Maya`, skips duplicate `Oliver`, clears input, caps total at 52 players. | Automated (`frontend`) |
+| **FE-06** | Guest players | Type `Alex, Maya, Alice` and tap `+ Add` | Adds `Alex` and `Maya`, skips duplicate `Alice`, clears input, caps total at 52 players. | Automated (`frontend`) |
 | **FE-07** | Seating reorder | Tap `↑` / `↓` on players in Seating Order | Top player carries `Leads` badge; bottom player carries `Dealer` badge; order updates accurately. | Automated (`frontend`) |
 | **FE-08** | Format & scoring toggles | Switch `down-up` / `up-down`, step `maxCards`, toggle `Quadratic` / `Linear` | Format summary updates live (`M-1-M`, `1-M-1`, or `1` when `maxCards = 1`). | Automated (`frontend`) |
 | **FE-09** | Setup draft persistence | Fill New Game form and reload page | Date, selected players, guest input, direction, `maxCards`, and scoring system restore from `localStorage`. | Automated (`scoring`, `frontend`) |
@@ -51,12 +54,12 @@ python3 -m http.server 8765 --directory apps-script
 
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
-| **FE-10** | Lead-first order & unbid pts | Open Round 1 (or any round) | Top card is `Leads`, `Dealer` highlighted amber; unbid cards display current points (e.g. `0 pts` / `156 pts`), never bare `—`. | Automated (`frontend`) |
+| **FE-10** | Lead-first order, unbid pts & soft-green `0` | Open blank Round 1 | Top card is `Leads`, `Dealer` highlighted amber; unbid cards display current points (never bare `—`); `0` is pre-selected in soft green (`.is-preselected`) and tapping any bid confirms it. | Automated (`frontend`) |
 | **FE-11** | `Change 1st lead` pill | View R1 vs R2 in `1. Bid` | Styled rounded pill `↺ Change 1st lead (Name)` appears on R1 only; tapping opens modal to rotate lead; hidden on R2+. | Automated (`frontend`) + Manual (visual) |
 | **FE-12** | Sticky HUD progression | On 10-card 5P round, bid `2, 2, 2, 2`, then `2`, then change last to `6` | HUD shows `10 left to call Called 0/10` → `2 left to call Called 8/10` → `EQUAL Called 10/10` + `Total called = # tricks` → `4 OVER Called 14/10` (no duplicate `"4 over"`). | Automated (`frontend`) |
 | **FE-13** | Equal-bid highlight & override | On 10-card round, bid `2, 2, 2, 2` for first 4 players; tap `2` for 5th; tap `Save anyway` | Button `2` shows dashed amber `.is-equal-warn` (**clickable, never disabled**); primary CTA disables; clean amber `Save anyway` button saves & advances to `2. Play`. Zero `"Dealer hook"` copy anywhere. | Automated (`frontend`) |
 | **FE-14** | 1-card round exemption | Open 1-card round (`cards === 1`) | No equal-bid highlight or warning even when total bids = `1`. | Automated (`frontend`, `scoring`) |
-| **FE-15** | `To win` 5-round fade-in | Check R14 (6 left), R15 (5 left)..R19 (1 left) of `2026-12-28` | Hidden at 6 left; shows `.fade-5` → `.fade-1` across last 5 rounds (`To win: min–max`); leader shows no badge; unbid leader defaults to bid `0` and updates live when leader bids; both Quadratic & Linear verified. | Automated (`frontend`, `scoring`) |
+| **FE-15** | `To win` 5-round fade-in | Check R14 (6 left), R15 (5 left)..R19 (1 left) of `2026-03-01` | Hidden at 6 left; shows `.fade-5` → `.fade-1` across last 5 rounds (`To win: min–max`); leader shows no badge; unbid leader defaults to bid `0` and updates live when leader bids; both Quadratic & Linear verified. | Automated (`frontend`, `scoring`) |
 | **FE-16** | `To win` edge cases | Tied leaders; massive deficit (`>cards`); 52P 1-round game | Tied leaders both return `null`; impossible bid displays `To win: >cards`; works cleanly on single-round games. | Automated (`frontend`) |
 
 ### Live Round — `2. Play`
@@ -65,15 +68,15 @@ python3 -m http.server 8765 --directory apps-script
 | --- | --- | --- | --- | --- |
 | **FE-17** | Trick tap controls | On `2. Play`, tap `+1` (or card), `−1`, `Undo` | `playCounts`, `Tricks K/N`, progress bar, and `Called X` / `✓ Called X` / `Called X (+N)` pills update live (no `"Need X"` copy anywhere). | Automated (`frontend`) |
 | **FE-18** | Trick cap (no over-counting) | Tap tricks until `Tricks N/N` | `+1` and player cards disable at `N/N` and handler ignores extra taps so total never exceeds `cards` dealt. | Automated (`frontend`) |
-| **FE-19** | `Finish Round →` handoff | Tap tricks in `2. Play`, then `Finish Round →` | Transitions to `3. Review`, copies `playCounts` into `draftWons`, shows `Pre-filled from Play`. | Automated (`frontend`) |
+| **FE-19** | `Finish Round →` handoff | Tap tricks in `2. Play`, then `Finish Round →` | Transitions to `3. Review` and copies `playCounts` into `draftWons`. | Automated (`frontend`) |
 | **FE-20** | Play draft persistence | Tap tricks in `2. Play` and reopen round | `playCounts` and `trickHistory` persist in `localStorage` and restore cleanly. | Automated (`scoring`, `frontend`) |
 
 ### Live Round — `3. Review` & Bidirectional Sync
 
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
-| **FE-21** | Pretty review cards & inline edit | Enter `3. Review`; tap `Edit` on one player | Shows compact made/missed review cards (`✓ Called X · Won Y`, bold delta, `→ total`) with no grids initially; `Edit` expands only that player's `0..cards` grid (`Done` collapses). Bottom CTA says `Save & Next Round Bidding →` (`Finish Game 🏆` on final round). | Automated (`frontend`) |
-| **FE-22** | Direct bid pre-fill & manual edit protection | Skip `2. Play` (0 tricks) and tap `3. Review`; edit won count; switch tabs | Prefills `draftWons` from `draftBids`; manual edit is NOT overwritten; `Clear` resets both `draftWons` and `playCounts`. | Automated (`frontend`, `scoring`) |
+| **FE-21** | Aligned inline Review grid, FLIP expand to `0..k` | Enter `3. Review`; tap `···` / `▴` on one player | Fixed 3-column grid keeps buttons aligned across all player cards (`92px 1fr 48px`, `overflow: hidden` + wrapping `.review-sub`, no green tick); expanding FLIP-animates prioritised buttons into `0..k` order while fading in new buttons with **no horizontal divider**. | Automated (`frontend`) |
+| **FE-22** | Direct bid pre-fill (soft green) & manual edit protection | Skip `2. Play` (0 tricks) and tap `3. Review`; edit one won count; switch tabs | Prefills `draftWons` from `draftBids` with soft-green `.is-preselected` styling (same as `1. Bid` `0` pre-select); tapping a player's won button confirms only that player; manual edit is NOT overwritten; `Clear` resets both `draftWons` and `playCounts`. | Automated (`frontend`, `scoring`) |
 | **FE-23** | Bidirectional Play ↔ Review sync | Open saved round; edit `set-won` / `autofill-won`; switch to `2. Play` and tap `+1`/`−1`/`Undo` | Opening saved round populates `playCounts`; editing `3. Review` updates `playCounts` & prunes `trickHistory`; editing `2. Play` when `draftWons` has values updates `draftWons` and schedules auto-save. | Automated (`frontend`, `scoring`) |
 | **FE-24** | Trick mismatch & override | Enter won counts summing ≠ `cards` dealt | Primary save CTA disables, HUD shows `Tricks won (K) ≠ N dealt`, red `Save anyway` button saves & advances (or finishes game on final round). | Automated (`frontend`) |
 
@@ -89,13 +92,13 @@ python3 -m http.server 8765 --directory apps-script
 
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
-| **FE-28** | Paper Sheet Import | Paste prose-wrapped JSON (`pairs`, fuzzy/CJK `思斯`, legacy `firstDealer`), test invalid JSON, edit warning round, submit | Extracts JSON cleanly, clamps oversized format, reports `equals cards dealt` & won-sum warnings, supports inline edit, imports via `importGame`. | Automated (`frontend`, `scoring`) |
+| **FE-28** | Paper Sheet Import | Paste prose-wrapped JSON (`pairs`, fuzzy/CJK `明`, legacy `firstDealer`), test invalid JSON, edit warning round, submit | Extracts JSON cleanly, clamps oversized format, reports `equals cards dealt` & won-sum warnings, supports inline edit, imports via `importGame`. | Automated (`frontend`, `scoring`) |
 | **FE-29** | Auto-save, retry & restore | Background edit → `visibilitychange: hidden`; simulate RPC failure → click `Unsaved · Retry`; reload page | Flushes on hide; failed save retains local draft & shows `Unsaved · Retry`; retry clears draft; reload restores active game/round/phase. | Automated (`frontend`, `scoring`) |
 | **FE-30** | Mobile `390×844` layout | Check Home, New Game, Live Round scrolled `300px`/`500px` | `0` console errors, `0` horizontal overflow, `header.top-bar` pinned `0..60px`, `.sticky-hud` pinned `60..96.5px` with zero overlap, no native beveled buttons. | Manual (Playwright / Phone) |
 | **FE-31** | New Game `Leads` selector | Tap `Leads` pill on any seat row, reorder seats, remove an earlier player, reload | Selected player stays highlighted (`✓ Leads`), `firstLeadIndex` persists in `localStorage`, tracks player on reorder/removal, and passes through to `createGame`. | Automated (`frontend`) |
 | **FE-32** | Spinners on Sheets actions | Trigger `Start Game`, `Save Bids`, `Save Round`, `Save anyway`, `Change 1st lead`, `Add note`, `Import`, `Delete` | Each synchronous Sheets button disables and displays an inline CSS spinner while in flight; `Change 1st lead` modal stays open with `Updating…` until complete. | Automated (`frontend`) |
-| **FE-33** | Round dropdown & direction arrow | Inspect `10-1-10`, `1-7-1`, and `1` rounds in dropdown & Round Picker modal | Shows `↓/↑ cards to LeadName` (e.g. `↓ 10 to 思斯`, `↓ 8 to Oliver`), blank arrow at peak/trough turning points, muted `3/19` count, and distinct 2×2 grid icon. | Automated (`frontend`) |
-| **FE-34** | Bidding summary line in HUD | Call bids one by one in `1. Bid` | Existing `.sticky-hud` grows by one line showing each caller & bid in bidding order (`思斯 3  Michael 2 …`). | Automated (`frontend`) |
+| **FE-33** | Round dropdown & direction arrow | Inspect `10-1-10`, `1-7-1`, and `1` rounds in dropdown & Round Picker modal | Shows `↓/↑ cards to LeadName` (e.g. `↓ 10 to Alice`, `↓ 8 to Carol`), blank arrow at peak/trough turning points, muted `3/19` count, and distinct 2×2 grid icon. | Automated (`frontend`) |
+| **FE-34** | Bidding summary line in HUD | Call bids one by one in `1. Bid` | Existing `.sticky-hud` grows by one line showing each caller & bid in bidding order (`Alice 3  Bob 2 …`). | Automated (`frontend`) |
 | **FE-35** | Last-trick blue highlight & card pop | Tap `+1` / `−1` / `Undo` in `2. Play` | Most recent trick winner's card turns blue (`.is-last-trick`), updates on `Undo`, and plays a brief pop animation (`.is-pop`) on press; zero height jump when selecting bids. | Automated (`frontend`) |
 | **FE-36** | Home bar safe-area clearance | Inspect `.sticky-footer`, `.bottom-nav`, and `.app-shell` CSS | Extra bottom padding clears Android/iOS gesture bar (`calc(22px + var(--safe-bottom))` / `calc(18px + var(--safe-bottom))`). | Automated (`frontend`) |
 | **FE-37** | Stale draft date refresh | Save a New Game draft with an old date (`2020-01-01`), then open New Game | `dateStr` bumps to local today (`YYYY-MM-DD`). | Automated (`frontend`) |
@@ -110,7 +113,7 @@ python3 -m http.server 8765 --directory apps-script
 | ID | Area | Precondition / Steps | Expected Result | Coverage |
 | --- | --- | --- | --- | --- |
 | **SS-01** | Append-only sequential creates | Create 3 games (`20261229`, `-2`, `-3`) on existing sheet | Each appends strictly at `getLastRow() + 1` of `Games` & `Scores`; existing rows `2..N` never shift. | Automated (`spreadsheet`) |
-| **SS-02** | Plain Text `game_id` & CJK | Create/import games including `思斯` & duplicate dates | `Games!A` and `Scores!A` store strings formatted `@` (`20261229`, `20261229-2`, `20261229-3`); CJK names preserved exactly. | Automated (`spreadsheet`) |
+| **SS-02** | Plain Text `game_id` & CJK | Create/import games including `明` & duplicate dates | `Games!A` and `Scores!A` store strings formatted `@` (`20261229`, `20261229-2`, `20261229-3`); CJK names preserved exactly. | Automated (`spreadsheet`) |
 | **SS-03** | `Scores!H` always untouched | Run `createGame`, `importGame`, `saveRound` | Every write targets `A:G` (or `E:F`) only; `Scores!H` cells remain completely empty `''` for `ARRAYFORMULA`. | Automated (`spreadsheet`) |
 | **SS-04** | `Scores!H1` preservation | Existing full-column `ARRAYFORMULA` (including custom variant) | `ensureScoresScoreFormula_` never overwrites an existing `ARRAYFORMULA` in `Scores!H1`. | Automated (`spreadsheet`) |
 | **SS-05** | `Scores!H1` repair | Blank `H1` or non-`ARRAYFORMULA` string in `H1` | Repairs `H1` to `SCORES_HEADER_FORMULA` with `#316A41` bg, white bold text. | Automated (`spreadsheet`) |
@@ -134,6 +137,16 @@ python3 -m http.server 8765 --directory apps-script
 | **SS-23** | Spreadsheet timezone date format | Store UTC instant representing local midnight in `Asia/Shanghai` | `formatDateValue_` uses `Utilities.formatDate(val, ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')` to avoid off-by-one-day headers. | Automated (`spreadsheet`) |
 | **SS-24** | `endGameEarly` trim & finalize | Complete R1–R2 of 3-round game (partial R3); also test interleaved rows; call `endGameEarly` | Deletes only target game's incomplete round rows bottom-to-top (preserving interleaved games), sets `Games!F` = completed count, appends `- Ended early after R... of ...` to `Games!G`; rejects 0 completed rounds and completed games. | Automated (`spreadsheet`) |
 | **SS-25** | Multi-account `created_by` locks | Create/import game as Alice; read/mutate as Bob, anonymous, Alice; end early | Auto-creates `Games!H` `created_by` header for both `createGame` and `importGame`; blocks Bob/anonymous from editing/deleting Alice's game; keeps legacy blank `created_by` editable; locks completed games even for creator. | Automated (`spreadsheet`) |
+
+### Local Sheet Preview Harness (`PRV-01` – `PRV-05`)
+
+| ID | Area | Precondition / Steps | Expected Result | Coverage |
+| --- | --- | --- | --- | --- |
+| **PRV-01** | JSON persistence | Save & reload `createSeedWorkbook()` | Preserves 4 generic sample games, `ARRAYFORMULA`, `@` text formats, merges, and CJK (`明`). | Automated (`preview`) |
+| **PRV-02** | `.xlsx` loader | Parse synthetic deflated `.xlsx` fixture | Decodes shared strings, inline strings, serial dates (`46387` → `2026-12-31`), CJK, `ARRAYFORMULA`; adds `created_by` header and clears cached col `H` values. | Automated (`preview`) |
+| **PRV-03** | HTTP CRUD & Inspector | Call all `/api/*`, `/sheet`, `/api/_csv/*`, `/api/_reset` | Runs real `Code.gs` end-to-end with `X-Preview-User` locking, `404` unknown method, `400` bad JSON, CSV export, and clean reset. | Automated (`preview`) |
+| **PRV-04** | `preview-bridge.js` shim | Execute bridge in VM with mocked `fetch` & DOM | Immutable chained handlers, `X-Preview-User` forwarding, `800ms` slow delay, offline rejection without `fetch`, and Harness Bar reset preserving prefs. | Automated (`preview`) |
+| **PRV-05** | Restart & `--xlsx` reset | Create game, restart server, then `POST /api/_reset` | Edits survive server restart via `.local-sheet.json`; reset restores original `.xlsx` games. | Automated (`preview`) |
 
 ---
 

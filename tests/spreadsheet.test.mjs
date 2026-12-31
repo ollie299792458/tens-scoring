@@ -196,12 +196,12 @@ function createWorkbook({ includeSummary = true, h1Formula = FULL_COL_H1 } = {})
     summary.getRange(4, 2, 1, 9).merge();
     ['Player', 'Games Played', 'Wins', 'Win Rate', 'Average Score', 'Highest Score', 'Lowest Score', 'Total Score', 'Bid Accuracy %']
       .forEach((h, i) => summary.getRange(5, 2 + i).setValue(h).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold'));
-    ['Jeremy', '思斯', 'Oliver', 'Hilary', 'Michael', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Luke', 'Katya']
+    ['Dave', '明', 'Alice', 'Carol', 'Bob', 'Eve', 'Frank', 'Grace', 'Player9', 'Player10', 'Player11']
       .forEach((p, idx) => summary.getRange(6 + idx, 2).setValue(p));
     summary.getRange(19, 2).setValue('Game Log').setBackground('#D1E7D3');
     summary.getRange(19, 2, 1, 18).merge();
     ['Date', 'Game ID', 'Format', 'Scoring', 'Status', 'Winner', 'Winning Score',
-      'Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Katya', 'Luke']
+      'Alice', '明', 'Bob', 'Carol', 'Dave', 'Eve', 'Frank', 'Grace', 'Frank', 'Player10', 'Grace']
       .forEach((h, i) => summary.getRange(20, 2 + i).setValue(h).setBackground('#316A41').setFontColor('#FFFFFF').setFontWeight('bold'));
     for (let r = 21; r <= 30; r++) {
       summary.getRange(r, 7).setFormula(`=IF(C${r}="", "", "N/A")`);
@@ -262,9 +262,9 @@ test('SS-01..SS-06: sequential creates append at bottom, format @, plain styles 
   };
   const summaryBefore = snapSummary(summary);
 
-  const g1 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯', 'Jeremy'], maxCards: 2, direction: 'down-up', scoringSystem: 'Quadratic' });
-  const g2 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1, scoringSystem: 'Linear' });
-  const g3 = backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯', 'Hilary'], maxCards: 1, scoringSystem: 'Quadratic' });
+  const g1 = backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明', 'Dave'], maxCards: 2, direction: 'down-up', scoringSystem: 'Quadratic' });
+  const g2 = backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明'], maxCards: 1, scoringSystem: 'Linear' });
+  const g3 = backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明', 'Carol'], maxCards: 1, scoringSystem: 'Quadratic' });
 
   assert.deepEqual([g1.gameId, g2.gameId, g3.gameId], ['20261229', '20261229-2', '20261229-3']);
   assert.equal(games.getLastRow(), 4); // header + 3 rows
@@ -276,8 +276,8 @@ test('SS-01..SS-06: sequential creates append at bottom, format @, plain styles 
 
   // 3*3 + 2*1 + 3*1 = 14 score rows appended (rows 2..15), col H empty across all
   assert.equal(scores.getLastRow(), 15);
-  assert.equal(scores.getRange(2, 4).getValue(), 'Oliver');
-  assert.equal(scores.getRange(3, 4).getValue(), '思斯');
+  assert.equal(scores.getRange(2, 4).getValue(), 'Alice');
+  assert.equal(scores.getRange(3, 4).getValue(), '明');
   assert.equal(scores.getRange(2, 1).getNumberFormat(), '@');
   assert.equal(scores.getRange(15, 1).getNumberFormat(), '@');
   for (let r = 2; r <= 15; r++) {
@@ -294,19 +294,19 @@ test('SS-04..SS-05: H1 custom ARRAYFORMULA preserved; blank or broken H1 repaire
   // Custom valid ARRAYFORMULA must NEVER be overwritten
   const customFormula = '=ARRAYFORMULA(IF(ROW(A:A)=1,"score","custom"))';
   const wbCustom = createWorkbook({ h1Formula: customFormula });
-  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明'], maxCards: 1 });
   assert.equal(wbCustom.scores.getRange(1, 8).getFormula(), customFormula);
 
   // Blank H1 repaired
   const wbBlank = createWorkbook({ h1Formula: null });
-  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明'], maxCards: 1 });
   assert.equal(wbBlank.scores.getRange(1, 8).getFormula(), backend.SCORES_HEADER_FORMULA);
   assert.equal(wbBlank.scores.getRange(1, 8).getBackground(), '#316A41');
   assert.equal(wbBlank.scores.getRange(1, 8).getFontWeight(), 'bold');
 
   // Non-ARRAYFORMULA string repaired
   const wbBroken = createWorkbook({ h1Formula: '=SUM(A1:A2)' });
-  backend.createGame({ dateStr: '2026-12-29', players: ['Oliver', '思斯'], maxCards: 1 });
+  backend.createGame({ dateStr: '2026-12-29', players: ['Alice', '明'], maxCards: 1 });
   assert.equal(wbBroken.scores.getRange(1, 8).getFormula(), backend.SCORES_HEADER_FORMULA);
 });
 
@@ -319,7 +319,7 @@ test('SS-08..SS-11: multiple new players extend Summary cleanly & missing Summar
 
   backend.createGame({
     dateStr: '2026-12-29',
-    players: ['Oliver', 'Maya', 'Sam'],
+    players: ['Alice', 'Maya', 'Sam'],
     maxCards: 2,
     direction: 'up-down'
   });
@@ -340,13 +340,13 @@ test('SS-08..SS-11: multiple new players extend Summary cleanly & missing Summar
 
   // Backfill test: player exists in Game Log header but missing from Leaderboard
   summary.getRange(22, 22).setValue('Ghost');
-  backend.createGame({ dateStr: '2026-12-30', players: ['Oliver', 'Ghost'], maxCards: 1 });
+  backend.createGame({ dateStr: '2026-12-30', players: ['Alice', 'Ghost'], maxCards: 1 });
   assert.equal(summary.getRange(19, 2).getValue(), 'Ghost');
   assert.equal(summary.getRange(23, 23).getValue(), ''); // no duplicate col W created
 
   // Missing Summary sheet still works cleanly
   createWorkbook({ includeSummary: false });
-  const res = backend.createGame({ dateStr: '2026-12-30', players: ['Oliver', 'Zoe'], maxCards: 1 });
+  const res = backend.createGame({ dateStr: '2026-12-30', players: ['Alice', 'Zoe'], maxCards: 1 });
   assert.equal(res.gameId, '20261230');
   assert.equal(backend.getAppData().games.length, 1);
   assert.equal(backend.deleteGame('20261230').ok, true);
@@ -358,11 +358,11 @@ test('SS-08..SS-11: multiple new players extend Summary cleanly & missing Summar
 
 test('SS-12..SS-15: newest-first, completed-only LB vs accuracy, Draw!/N/A & formula error resilience', () => {
   const { games, scores } = createWorkbook();
-  seedCompletedGame(games, scores, '20261220', '2026-12-20', ['Oliver', 'Jeremy'], [
+  seedCompletedGame(games, scores, '20261220', '2026-12-20', ['Alice', 'Dave'], [
     { cards: 1, bids: [0, 0], wons: [0, 0] } // Draw! 10-10
   ], 'Quadratic', '1', 0);
-  seedCompletedGame(games, scores, '20261221', '2026-12-21', ['Oliver', 'Jeremy'], [
-    { cards: 1, bids: [1, 0], wons: [1, 0] } // Oliver 11, Jeremy 10
+  seedCompletedGame(games, scores, '20261221', '2026-12-21', ['Alice', 'Dave'], [
+    { cards: 1, bids: [1, 0], wons: [1, 0] } // Alice 11, Dave 10
   ], 'Quadratic', '1', 0);
 
   // Inject formula errors into Scores!H
@@ -371,27 +371,27 @@ test('SS-12..SS-15: newest-first, completed-only LB vs accuracy, Draw!/N/A & for
   scores.getRange(4, 8).setValue('#N/A');
   scores.getRange(5, 8).setValue('#VALUE!');
 
-  // Create an unfinished 2-round game and score only round 1 (Jeremy misses, Oliver hits)
-  const wip = backend.createGame({ dateStr: '2026-12-22', players: ['Oliver', 'Jeremy'], maxCards: 2, direction: 'down-up' });
-  backend.saveRound({ gameId: wip.gameId, roundIndex: 0, bids: [1, 2], wons: [1, 0] }); // Oliver +11 (1/1), Jeremy -4 (0/1)
+  // Create an unfinished 2-round game and score only round 1 (Dave misses, Alice hits)
+  const wip = backend.createGame({ dateStr: '2026-12-22', players: ['Alice', 'Dave'], maxCards: 2, direction: 'down-up' });
+  backend.saveRound({ gameId: wip.gameId, roundIndex: 0, bids: [1, 2], wons: [1, 0] }); // Alice +11 (1/1), Dave -4 (0/1)
 
   const app = backend.getAppData();
   assert.deepEqual(app.games.map((g) => g.gameId), ['20261222', '20261221', '20261220']);
   assert.equal(app.games[2].winner, 'Draw!');
-  assert.equal(app.games[1].winner, 'Oliver');
+  assert.equal(app.games[1].winner, 'Alice');
 
-  const oliver = app.leaderboard.find((p) => p.player === 'Oliver');
-  const jeremy = app.leaderboard.find((p) => p.player === 'Jeremy');
+  const alice = app.leaderboard.find((p) => p.player === 'Alice');
+  const dave = app.leaderboard.find((p) => p.player === 'Dave');
   // Completed games only: 20261220 (Draw: 10/10) + 20261221 (11/10)
-  assert.equal(oliver.gamesPlayed, 2);
-  assert.equal(oliver.wins, 1); // Draw awards 0 wins
-  assert.equal(oliver.totalScore, 21);
-  assert.equal(jeremy.gamesPlayed, 2);
-  assert.equal(jeremy.wins, 0);
-  assert.equal(jeremy.lowScore, 10); // -4 from unfinished game excluded!
+  assert.equal(alice.gamesPlayed, 2);
+  assert.equal(alice.wins, 1); // Draw awards 0 wins
+  assert.equal(alice.totalScore, 21);
+  assert.equal(dave.gamesPlayed, 2);
+  assert.equal(dave.wins, 0);
+  assert.equal(dave.lowScore, 10); // -4 from unfinished game excluded!
   // Bid Accuracy includes scored rounds across ALL games (incl. unfinished)
-  assert.equal(oliver.bidAccuracy, 1); // 3/3
-  assert.equal((jeremy.bidAccuracy * 100).toFixed(1), '66.7'); // 2/3
+  assert.equal(alice.bidAccuracy, 1); // 3/3
+  assert.equal((dave.bidAccuracy * 100).toFixed(1), '66.7'); // 2/3
 });
 
 test('SS-16..SS-18: partial/out-of-order saves, interleaved non-contiguous rows, lead rotation & notes', () => {
@@ -402,13 +402,13 @@ test('SS-16..SS-18: partial/out-of-order saves, interleaved non-contiguous rows,
     ['G_B', '2026-12-21', 'Quadratic', '1', 2, 1, '']
   ]);
   scores.getRange(2, 1, 7, 8).setValues([
-    ['G_A', 1, 1, 'Oliver', '', '', 1, ''],
-    ['G_B', 1, 1, 'Oliver', 0, 0, 1, ''],
-    ['G_A', 1, 1, '思斯', '', '', 0, ''],
-    ['G_A', 2, 2, 'Oliver', '', '', 0, ''],
-    ['G_A', 2, 2, '思斯', '', '', 1, ''],
-    ['G_A', 3, 1, 'Oliver', '', '', 1, ''],
-    ['G_A', 3, 1, '思斯', '', '', 0, '']
+    ['G_A', 1, 1, 'Alice', '', '', 1, ''],
+    ['G_B', 1, 1, 'Alice', 0, 0, 1, ''],
+    ['G_A', 1, 1, '明', '', '', 0, ''],
+    ['G_A', 2, 2, 'Alice', '', '', 0, ''],
+    ['G_A', 2, 2, '明', '', '', 1, ''],
+    ['G_A', 3, 1, 'Alice', '', '', 1, ''],
+    ['G_A', 3, 1, '明', '', '', 0, '']
   ]);
 
   // Partial save (bids only) on round 3 first (out-of-order), then wons on round 3
@@ -423,7 +423,7 @@ test('SS-16..SS-18: partial/out-of-order saves, interleaved non-contiguous rows,
   assert.deepEqual(ga.rounds[2].scores, [11, 10]);
 
   // Non-contiguous lead rotation via legacy alias updateFirstDealer
-  backend.updateFirstDealer({ gameId: 'G_A', firstDealerIndex: 0 }); // lead becomes index 1 (思斯)
+  backend.updateFirstDealer({ gameId: 'G_A', firstDealerIndex: 0 }); // lead becomes index 1 (明)
   ga = backend.getGame('G_A');
   assert.equal(ga.firstLeadIndex, 1);
   assert.equal(ga.rounds[0].leadIndex, 1);
@@ -453,9 +453,9 @@ test('SS-19..SS-22: importGame inference, validation guards & 2P/6P/27P/52P scal
 
   // Auto-infer up-down format & legacy firstDealerIndex
   const imp = backend.importGame({
-    dateStr: '2026-12-28',
-    players: ['Oliver', '思斯', 'Jeremy'],
-    firstDealerIndex: 2, // lead = 0 (Oliver)
+    dateStr: '2026-03-01',
+    players: ['Alice', '明', 'Dave'],
+    firstDealerIndex: 2, // lead = 0 (Alice)
     scoringSystem: 'Linear',
     rounds: [
       { cards: 1, bids: [0, 0, 1], wons: [0, 0, 1] },
@@ -480,11 +480,11 @@ test('SS-19..SS-22: importGame inference, validation guards & 2P/6P/27P/52P scal
   assert.equal(backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B', 'C', 'D', 'E', 'F'], maxCards: 9 }).game.format, '8-1-8');
   assert.throws(() => backend.createGame({ dateStr: '2026-12-29', players: ['A', 'B', 'C', 'D', 'E', 'F'], format: '9-1-9' }), /max cards per round is 8/);
   assert.throws(() => backend.importGame({ dateStr: '2026-12-29', players: ['A', 'B'], format: '1', rounds: [{ cards: 1 }, { cards: 1 }] }), /at most 1 rounds/);
-  assert.throws(() => backend.addGameNote({ gameId: '20261228', note: '   ' }), /cannot be empty/);
+  assert.throws(() => backend.addGameNote({ gameId: '20260301', note: '   ' }), /cannot be empty/);
   assert.throws(() => backend.deleteGame('Summary'), /system sheet/i);
   assert.throws(() => backend.deleteGame('Games'), /system sheet/i);
   assert.throws(() => backend.deleteGame('Scores'), /system sheet/i);
-  assert.throws(() => backend.deleteGame('20261228'), /Completed games cannot be deleted/);
+  assert.throws(() => backend.deleteGame('20260301'), /Completed games cannot be deleted/);
   assert.throws(() => backend.deleteGame('MISSING'), /Game not found/);
   assert.throws(() => backend.getGame('MISSING'), /Game not found/);
 
@@ -533,8 +533,8 @@ test('SS-23: formatDateValue_ respects spreadsheet timezone via Utilities.format
     ss.timeZone = 'Asia/Shanghai';
     games.getRange(2, 1, 1, 7).setValues([['20261231', localMidnightUtc, 'Quadratic', '1', 2, 1, '']]);
     scores.getRange(2, 1, 2, 8).setValues([
-      ['20261231', 1, 1, 'Oliver', 1, 1, 1, ''],
-      ['20261231', 1, 1, '思斯', 0, 0, 0, '']
+      ['20261231', 1, 1, 'Alice', 1, 1, 1, ''],
+      ['20261231', 1, 1, '明', 0, 0, 0, '']
     ]);
     assert.equal(backend.getGame('20261231').dateStr, '2026-12-31');
     assert.equal(backend.getAppData().games[0].dateStr, '2026-12-31');
@@ -548,11 +548,13 @@ test('SS-24: endGameEarly trims incomplete rows, updates Games!F & notes, and re
   const { games, scores } = createWorkbook();
   const created = backend.createGame({
     dateStr: '2026-12-31',
-    players: ['Oliver', '思斯', 'Jeremy'],
+    players: ['Alice', '明', 'Dave'],
     maxCards: 2, // 2-1-2 = 3 rounds
     direction: 'down-up'
   });
   const gid = created.gameId;
+  // 0 completed rounds -> displayFormat is ''
+  assert.equal(created.game.displayFormat, '');
   // Reject ending early with 0 completed rounds
   assert.throws(() => backend.endGameEarly({ gameId: gid }), /at least 1 round/i);
 
@@ -561,15 +563,20 @@ test('SS-24: endGameEarly trims incomplete rows, updates Games!F & notes, and re
   backend.saveRound({ gameId: gid, roundIndex: 1, bids: [0, 0, 0], wons: [0, 0, 0] });
   backend.saveRound({ gameId: gid, roundIndex: 2, bids: [1, 0, 0], wons: ['', ''] });
 
+  assert.equal(backend.getGame(gid).displayFormat, '2-1');
   assert.equal(scores.getLastRow(), 10); // header + 3*3 rows
   const res = backend.endGameEarly({ gameId: gid });
   assert.equal(res.ok, true);
   assert.equal(res.game.inProgress, false);
   assert.equal(res.game.completedRounds, 2);
   assert.equal(res.game.totalRounds, 2);
+  assert.equal(res.game.format, '2-1');
+  assert.equal(res.game.displayFormat, '2-1');
   assert.equal(res.game.canEdit, false);
   assert.equal(res.game.lockReason, 'completed');
   assert.equal(scores.getLastRow(), 7); // header + 2*3 rows
+  assert.equal(games.getRange(2, 4).getValue(), '2-1');
+  assert.equal(games.getRange(2, 4).getNumberFormat(), '@');
   assert.equal(games.getRange(2, 6).getValue(), 2);
   assert.match(games.getRange(2, 7).getValue(), /- Ended early after R2 of 3/);
 
@@ -583,18 +590,20 @@ test('SS-24: endGameEarly trims incomplete rows, updates Games!F & notes, and re
   ]);
   const sStart = scores.getLastRow() + 1;
   scores.getRange(sStart, 1, 8, 8).setValues([
-    ['EE_A', 1, 2, 'Oliver', 1, 1, 1, ''],
-    ['EE_B', 1, 1, 'Oliver', 0, 0, 1, ''],
-    ['EE_A', 1, 2, '思斯', 0, 1, 0, ''],
-    ['EE_A', 2, 1, 'Oliver', 1, '', 0, ''],
-    ['EE_B', 1, 1, '思斯', 0, 0, 0, ''],
-    ['EE_A', 2, 1, '思斯', '', '', 1, ''],
-    ['EE_A', 3, 2, 'Oliver', '', '', 1, ''],
-    ['EE_A', 3, 2, '思斯', '', '', 0, '']
+    ['EE_A', 1, 2, 'Alice', 1, 1, 1, ''],
+    ['EE_B', 1, 1, 'Alice', 0, 0, 1, ''],
+    ['EE_A', 1, 2, '明', 0, 1, 0, ''],
+    ['EE_A', 2, 1, 'Alice', 1, '', 0, ''],
+    ['EE_B', 1, 1, '明', 0, 0, 0, ''],
+    ['EE_A', 2, 1, '明', '', '', 1, ''],
+    ['EE_A', 3, 2, 'Alice', '', '', 1, ''],
+    ['EE_A', 3, 2, '明', '', '', 0, '']
   ]);
   const eeRes = backend.endGameEarly({ gameId: 'EE_A' });
   assert.equal(eeRes.game.completedRounds, 1);
   assert.equal(eeRes.game.totalRounds, 1);
+  assert.equal(eeRes.game.format, '2');
+  assert.equal(eeRes.game.displayFormat, '2');
   assert.equal(eeRes.game.inProgress, false);
   const eeBRows = scores.getRange(2, 1, scores.getLastRow() - 1, 8).getValues().filter((r) => r[0] === 'EE_B');
   assert.equal(eeBRows.length, 2);
@@ -612,7 +621,7 @@ test('SS-25: multi-account created_by locking & completed-game immutability', ()
     const { games, scores } = createWorkbook();
     const created = backend.createGame({
       dateStr: '2026-12-31',
-      players: ['Oliver', '思斯'],
+      players: ['Alice', '明'],
       maxCards: 2, // 3 rounds
       direction: 'down-up'
     });
@@ -649,8 +658,8 @@ test('SS-25: multi-account created_by locking & completed-game immutability', ()
     // Legacy in-progress game (blank created_by) stays editable for everyone
     games.getRange(3, 1, 1, 8).setValues([['LEGACY1', '2026-12-20', 'Quadratic', '1', 2, 1, '', '']]);
     scores.getRange(scores.getLastRow() + 1, 1, 2, 8).setValues([
-      ['LEGACY1', 1, 1, 'Oliver', '', '', 1, ''],
-      ['LEGACY1', 1, 1, '思斯', '', '', 0, '']
+      ['LEGACY1', 1, 1, 'Alice', '', '', 1, ''],
+      ['LEGACY1', 1, 1, '明', '', '', 0, '']
     ]);
     assert.equal(backend.getGame('LEGACY1').canEdit, true);
     backend.saveRound({ gameId: 'LEGACY1', roundIndex: 0, bids: [0, 0], wons: ['', ''] });
@@ -669,7 +678,7 @@ test('SS-25: multi-account created_by locking & completed-game immutability', ()
     activeEmail = 'alice@example.com';
     const imp = backend.importGame({
       dateStr: '2026-12-30',
-      players: ['Oliver', '思斯'],
+      players: ['Alice', '明'],
       format: '2-1-2',
       rounds: [{ cards: 2, bids: [1, 0], wons: [1, 1] }]
     });

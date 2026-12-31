@@ -1261,6 +1261,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-height: 30px;
     flex-wrap: wrap;
   }
 
@@ -1386,29 +1387,6 @@
 
   .play-progress-fill.over {
     background: #b83232;
-  }
-
-  .prefill-banner {
-    border-radius: 10px;
-    padding: 8px 10px;
-    font-size: 12px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .prefill-banner.from-play {
-    background: var(--green-100);
-    border: 1px solid #b8d6b9;
-    color: var(--green-900);
-  }
-
-  .prefill-banner.from-bids {
-    background: var(--blue-bg);
-    border: 1px solid #bdd4ee;
-    color: var(--blue-text);
   }
 
   .status-banner {
@@ -1549,17 +1527,18 @@
 
   .num-grid {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
     gap: 6px;
   }
 
   .num-btn {
-    min-height: 46px;
+    height: 40px;
+    min-height: 40px;
     border-radius: 10px;
     border: 1.5px solid var(--border);
     background: var(--green-50);
     color: var(--text);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 800;
     cursor: pointer;
     position: relative;
@@ -1581,6 +1560,13 @@
     box-shadow: 0 2px 6px rgba(48, 106, 66, 0.3);
   }
 
+  .num-btn.selected.is-preselected {
+    background: var(--green-100);
+    border-color: var(--green-600);
+    color: var(--green-900);
+    box-shadow: none;
+  }
+
   .num-btn.is-bid-target:not(.selected) {
     border-color: var(--green-600);
     background: var(--green-100);
@@ -1599,6 +1585,10 @@
 
   .num-btn.is-bid-target.selected::after {
     background: #ffffff;
+  }
+
+  .num-btn.is-bid-target.selected.is-preselected::after {
+    background: var(--green-700);
   }
 
   .num-btn.is-autofill-hint:not(.selected) {
@@ -1884,11 +1874,11 @@
     background: var(--surface);
     border: 1.5px solid var(--border);
     border-radius: var(--radius);
-    padding: 12px;
+    padding: 9px 10px;
     box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
   }
 
   .review-card.is-made {
@@ -1907,32 +1897,48 @@
   }
 
   .review-card-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: 104px 1fr 48px;
+    align-items: start;
+    gap: 8px;
   }
 
   .review-card-left {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
-    flex: 1;
+    overflow: hidden;
+    padding-top: 2px;
   }
 
   .review-name-row {
     display: flex;
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .review-card .player-card-name {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+
+  .review-card .role-badge {
+    font-size: 9px;
+    padding: 1px 4px;
   }
 
   .review-sub {
-    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .review-card.is-made .review-sub {
@@ -1945,9 +1951,8 @@
 
   .review-card-right {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
+    justify-content: flex-end;
+    padding-top: 2px;
   }
 
   .review-score-stack {
@@ -1959,7 +1964,7 @@
   }
 
   .review-delta {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 800;
     color: var(--text);
   }
@@ -1973,34 +1978,73 @@
   }
 
   .review-total {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
     color: var(--muted);
   }
 
-  .review-edit-btn {
-    min-width: 52px;
-    min-height: 34px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid #c2d4c0;
-    background: #ffffff;
+  .review-btn-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    align-items: center;
+  }
+
+  @keyframes reviewBtnReveal {
+    from {
+      opacity: 0;
+      transform: scale(0.84);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .review-btn-enter {
+    animation: reviewBtnReveal 260ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  }
+
+  .review-expand-btn {
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1.5px solid #c2d4c0;
+    background: #f4f8f3;
     color: var(--green-800);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 800;
     cursor: pointer;
-    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1;
   }
 
-  .review-edit-btn.active {
-    background: var(--green-700);
-    border-color: var(--green-700);
-    color: #ffffff;
+  .review-expand-btn:active {
+    background: var(--green-100);
+    transform: scale(0.95);
   }
 
-  .review-grid-wrap {
-    padding-top: 8px;
-    border-top: 1px solid rgba(212, 224, 210, 0.85);
+  @media (max-width: 440px) {
+    .review-card-row {
+      grid-template-columns: 86px 1fr 42px;
+      gap: 6px;
+    }
+    .review-sub {
+      font-size: 10px;
+      gap: 3px;
+    }
+    .review-card .role-badge {
+      font-size: 8.5px;
+      padding: 1px 3px;
+    }
+    .review-btn-grid {
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+    }
   }
 
   .num-btn:disabled {
@@ -2603,6 +2647,104 @@
     return eq;
   }
 
+  function getReviewNumberWindow(cards, centerVal, expanded) {
+    var max = Math.max(0, Number(cards) || 0);
+    var values = [];
+    if (expanded || max <= 5) {
+      for (var i = 0; i <= max; i++) values.push(i);
+      return { values: values, isTruncated: false, canCollapse: Boolean(expanded && max > 5) };
+    }
+    var c = (centerVal !== null && centerVal !== undefined && isFinite(Number(centerVal)))
+      ? Math.max(0, Math.min(max, Number(centerVal)))
+      : 0;
+    var start = Math.max(0, Math.min(max - 4, c - 2));
+    for (var j = 0; j < 5; j++) {
+      values.push(start + j);
+    }
+    return { values: values, isTruncated: true, canCollapse: false };
+  }
+
+  function toggleReviewExpandAnimated(pIdx) {
+    var beforeRects = {};
+    var selector = '.review-btn-grid[data-review-p="' + pIdx + '"]';
+    if (typeof document !== 'undefined' && document.querySelector) {
+      var beforeGrid = document.querySelector(selector);
+      if (beforeGrid && beforeGrid.querySelectorAll) {
+        var beforeBtns = beforeGrid.querySelectorAll('button');
+        for (var i = 0; i < beforeBtns.length; i++) {
+          var b = beforeBtns[i];
+          var bKey = b.getAttribute('data-v');
+          var key = (bKey !== null && bKey !== undefined) ? ('v:' + bKey) : 'toggle';
+          if (b.getBoundingClientRect) beforeRects[key] = b.getBoundingClientRect();
+        }
+      }
+    }
+
+    if (!state.reviewExpandedPlayers) state.reviewExpandedPlayers = {};
+    if (state.reviewExpandedPlayers[pIdx]) {
+      delete state.reviewExpandedPlayers[pIdx];
+    } else {
+      state.reviewExpandedPlayers[pIdx] = true;
+    }
+    render();
+
+    if (typeof document === 'undefined' || !document.querySelector || typeof requestAnimationFrame !== 'function') {
+      return;
+    }
+    var afterGrid = document.querySelector(selector);
+    if (!afterGrid || !afterGrid.querySelectorAll) return;
+    var afterBtns = afterGrid.querySelectorAll('button');
+    var moved = [];
+    var entered = [];
+    for (var j = 0; j < afterBtns.length; j++) {
+      var node = afterBtns[j];
+      var aKey = node.getAttribute('data-v');
+      var k = (aKey !== null && aKey !== undefined) ? ('v:' + aKey) : 'toggle';
+      var prev = beforeRects[k];
+      if (!prev) {
+        if (node.classList && node.classList.add) {
+          node.classList.add('review-btn-enter');
+          entered.push(node);
+        }
+        continue;
+      }
+      if (!node.getBoundingClientRect) continue;
+      var next = node.getBoundingClientRect();
+      var dx = prev.left - next.left;
+      var dy = prev.top - next.top;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        node.style.transition = 'none';
+        node.style.transform = 'translate(' + dx.toFixed(1) + 'px, ' + dy.toFixed(1) + 'px)';
+        moved.push(node);
+      }
+    }
+    if (moved.length > 0) {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          for (var m = 0; m < moved.length; m++) {
+            moved[m].style.transition = 'transform 300ms cubic-bezier(0.25, 0.8, 0.25, 1)';
+            moved[m].style.transform = 'translate(0, 0)';
+          }
+          setTimeout(function () {
+            for (var c = 0; c < moved.length; c++) {
+              moved[c].style.transition = '';
+              moved[c].style.transform = '';
+            }
+          }, 320);
+        });
+      });
+    }
+    if (entered.length > 0) {
+      setTimeout(function () {
+        for (var e = 0; e < entered.length; e++) {
+          if (entered[e].classList && entered[e].classList.remove) {
+            entered[e].classList.remove('review-btn-enter');
+          }
+        }
+      }, 280);
+    }
+  }
+
   function computePriorTotals(game, excludeRoundIndex) {
     var totals = game.players.map(function () { return 0; });
     var rounds = game.rounds || [];
@@ -2687,7 +2829,7 @@
   function buildGeminiPrompt(knownPlayers) {
     var namesLine = (knownPlayers && knownPlayers.length)
       ? knownPlayers.join(', ')
-      : 'Oliver, 思斯, Michael, Hilary, Jeremy, Orbay, Ellie, Sabrina, Octavia, Katya, Luke';
+      : 'Alice, Bob, Carol, Dave, Eve';
     return (
       'Transcribe this photo of a handwritten Tens (Contract Whist) score sheet into JSON.\n' +
       'Games can have 2 to 52 players and any symmetric card sequence (e.g. "10-1-10", "1-7-1", "8-1-8", "1-10-1", or "1").\n' +
@@ -2974,6 +3116,40 @@
     });
   }
 
+  function inferFormatFromCards(cardsList) {
+    var seq = [];
+    for (var i = 0; i < (cardsList || []).length; i++) {
+      var v = Number(cardsList[i]);
+      if (!isFinite(v)) continue;
+      if (seq.length === 0 || seq[seq.length - 1] !== v) {
+        seq.push(v);
+      }
+    }
+    if (seq.length === 0) return '';
+    if (seq.length === 1) return String(seq[0]);
+    var points = [seq[0]];
+    var prevDir = seq[1] > seq[0] ? 1 : -1;
+    for (var j = 2; j < seq.length; j++) {
+      var diff = seq[j] - seq[j - 1];
+      var dir = diff > 0 ? 1 : (diff < 0 ? -1 : 0);
+      if (dir !== 0 && dir !== prevDir) {
+        points.push(seq[j - 1]);
+        prevDir = dir;
+      }
+    }
+    points.push(seq[seq.length - 1]);
+    return points.join('-');
+  }
+
+  function formatMetaSummary(g) {
+    if (!g) return '';
+    var scoring = normalizeScoringSystem(g.scoringSystem || g.format);
+    var fmt = (g.displayFormat !== undefined && g.displayFormat !== null)
+      ? String(g.displayFormat)
+      : (g.inProgress ? '' : String(g.format || ''));
+    return fmt ? (fmt + ' · ' + scoring) : scoring;
+  }
+
   function recalcGameState(game) {
     var n = game.players.length;
     var scoringSystem = normalizeScoringSystem(game.scoringSystem || game.format);
@@ -3062,6 +3238,13 @@
     game.completedRounds = completed;
     game.bidsEnteredRounds = bidsEntered;
     game.totalRounds = game.rounds.length;
+    var completedCards = [];
+    for (var ci = 0; ci < game.rounds.length; ci++) {
+      if (game.rounds[ci].isComplete) {
+        completedCards.push(game.rounds[ci].cards);
+      }
+    }
+    game.displayFormat = inferFormatFromCards(completedCards);
     game.nextRoundIndex = nextRound === -1 ? Math.max(0, game.rounds.length - 1) : nextRound;
     game.inProgress = completed < game.rounds.length;
     game.createdBy = game.createdBy || '';
@@ -3071,7 +3254,7 @@
   }
 
   // -------------------------------------------------------------------------
-  // Historical Seed Data for Local Preview Mode (all 11 games from export)
+  // Generic Sample Seed Data for Local Preview Mode (4 synthetic games)
   // -------------------------------------------------------------------------
 
   function buildSeedGame(gameId, dateStr, format, scoringSystem, players, firstLeadIndex, pairs, notes) {
@@ -3109,332 +3292,97 @@
   function createSeedDatabase() {
     var games = [
       buildSeedGame(
-        '20261228', '2026-12-28', '10-1-10', 'Quadratic',
-        ['思斯', 'Michael', 'Oliver', 'Jeremy', 'Hilary'], 0,
+        '20260301', '2026-03-01', '10-1-10', 'Quadratic',
+        ['Alice', 'Bob', 'Carol', 'Dave', '明'], 0,
         [
-          [[3,3],[2,4],[3,2],[1,1],[0,0]],
-          [[0,0],[2,2],[0,1],[2,2],[3,4]],
-          [[3,2],[1,1],[1,1],[1,2],[1,2]],
-          [[2,1],[2,1],[1,1],[1,2],[2,2]],
-          [[2,3],[2,2],[0,0],[0,0],[1,1]],
-          [[1,0],[2,2],[0,0],[2,3],[1,0]],
-          [[1,1],[1,1],[1,1],[1,1],[1,0]],
-          [[1,1],[0,0],[1,1],[2,1],[0,0]],
-          [[0,0],[0,0],[1,0],[2,2],[0,0]],
-          [[0,0],[0,0],[0,1],[1,0],[0,0]],
+          [[2,2],[3,3],[1,1],[2,2],[1,2]],
+          [[1,1],[2,2],[2,1],[1,2],[2,3]],
+          [[2,2],[1,1],[2,2],[2,2],[0,1]],
+          [[1,1],[2,3],[1,1],[1,1],[1,1]],
+          [[2,2],[0,0],[2,2],[1,1],[0,1]],
+          [[1,1],[1,1],[1,1],[0,0],[1,2]],
+          [[1,1],[0,0],[1,1],[1,1],[0,1]],
+          [[0,0],[1,1],[1,1],[0,0],[0,1]],
           [[1,1],[0,0],[0,0],[0,0],[0,1]],
-          [[1,1],[0,0],[1,1],[0,1],[0,0]],
-          [[1,1],[1,1],[1,2],[0,0],[0,0]],
-          [[0,0],[1,1],[1,0],[2,2],[2,2]],
-          [[3,3],[0,0],[1,1],[2,2],[1,0]],
-          [[2,2],[1,0],[0,0],[1,1],[2,4]],
-          [[4,2],[2,2],[2,2],[0,1],[1,1]],
-          [[2,2],[3,1],[0,1],[0,2],[3,3]],
-          [[2,1],[2,2],[5,2],[3,4],[2,1]]
+          [[0,0],[0,0],[0,0],[0,0],[0,1]],
+          [[1,1],[0,0],[0,0],[0,0],[0,1]],
+          [[1,1],[0,0],[1,1],[0,0],[0,1]],
+          [[1,1],[1,1],[0,0],[1,1],[0,1]],
+          [[1,1],[1,1],[1,1],[1,1],[1,1]],
+          [[2,2],[1,1],[1,1],[1,1],[0,1]],
+          [[2,2],[1,1],[1,1],[1,1],[1,2]],
+          [[2,2],[2,2],[1,1],[1,1],[1,2]],
+          [[2,2],[2,2],[2,2],[1,1],[1,2]],
+          [[2,2],[2,2],[2,2],[2,2],[1,2]]
         ]
       ),
       buildSeedGame(
-        '20261226', '2026-12-26', '1-7-1', 'Quadratic',
-        ['Jeremy', 'Oliver', 'Octavia', 'Hilary', 'Katya', 'Luke', '思斯'], 0,
+        '20260215', '2026-02-15', '1-7-1', 'Quadratic',
+        ['Alice', 'Bob', 'Carol', 'Dave', 'Eve', 'Frank', '明'], 0,
         [
-          [[0,0],[0,0],[1,0],[0,0],[0,0],[0,0],[1,1]],
-          [[0,0],[1,0],[0,0],[1,1],[1,0],[2,1],[0,0]],
-          [[0,0],[1,0],[0,0],[0,0],[2,2],[1,1],[0,0]],
-          [[0,0],[2,2],[0,1],[0,0],[0,0],[1,1],[0,0]],
-          [[1,1],[2,2],[0,0],[1,0],[2,0],[1,1],[1,1]],
-          [[0,0],[1,1],[1,1],[1,2],[0,0],[0,0],[2,2]],
-          [[0,1],[0,0],[1,1],[4,3],[0,0],[1,1],[3,1]],
-          [[1,1],[0,0],[1,1],[1,2],[0,0],[0,1],[2,2]],
-          [[1,2],[1,1],[1,1],[0,0],[1,0],[0,0],[0,1]],
-          [[1,1],[0,0],[1,1],[1,1],[1,1],[0,0],[1,0]],
-          [[1,0],[0,0],[1,1],[1,1],[0,0],[0,0],[2,1]],
-          [[1,1],[0,0],[1,1],[0,0],[0,0],[1,0],[0,0]],
+          [[0,0],[0,0],[1,1],[0,0],[0,0],[0,0],[0,0]],
+          [[0,0],[1,1],[0,0],[0,0],[1,1],[0,0],[0,0]],
+          [[1,1],[0,0],[1,1],[0,0],[0,0],[0,0],[1,1]],
+          [[1,1],[1,1],[0,0],[1,1],[0,0],[0,0],[0,1]],
+          [[1,1],[0,0],[1,1],[0,0],[1,1],[1,1],[0,1]],
+          [[1,1],[1,1],[1,1],[1,1],[0,0],[1,1],[0,1]],
+          [[2,2],[1,1],[1,1],[1,1],[1,1],[0,0],[0,1]],
+          [[1,1],[1,1],[1,1],[0,0],[1,1],[1,1],[0,1]],
+          [[1,1],[0,0],[1,1],[1,1],[1,1],[0,0],[0,1]],
+          [[1,1],[1,1],[0,0],[1,1],[0,0],[1,1],[0,0]],
+          [[1,1],[0,0],[1,1],[0,0],[0,0],[0,0],[1,1]],
+          [[0,0],[1,1],[0,0],[1,1],[0,0],[0,0],[0,0]],
           [[0,0],[0,0],[0,0],[0,0],[1,1],[0,0],[0,0]]
         ],
         [
-          '- Round 4 (up), Luke: Bid 1, won 1 gives +11 (total 103); paper added +10 (total 102).',
-          '- Round 6 (down): Paper scores imply 7 tricks total (J:1, Ol:0, Oc:1, H:2, K:0, L:1, S:2) in a 6-card round.',
-          '- Round 2 (down), Jeremy: Bid 1, won 1 gives +11 (total 104); paper added +10 (total 103).'
+          '- Sample note: friendly 7-player game.'
         ]
       ),
       buildSeedGame(
-        '20261225', '2026-12-25', '10-1-10', 'Quadratic',
-        ['Michael', 'Jeremy', 'Hilary', 'Oliver', '思斯'], 1,
+        '20260201', '2026-02-01', '10-1-10', 'Linear',
+        ['Alice', 'Bob', 'Carol', 'Dave'], 0,
         [
-          [[3,3],[0,0],[1,1],[5,3],[3,3]],
-          [[0,2],[3,3],[0,0],[2,1],[3,3]],
-          [[3,2],[1,1],[2,2],[1,1],[2,2]],
-          [[4,3],[2,2],[0,0],[1,1],[1,1]],
-          [[1,1],[1,1],[2,2],[0,1],[1,1]],
-          [[2,1],[3,3],[0,0],[1,1],[0,0]],
-          [[0,0],[1,1],[0,0],[2,2],[0,0]],
-          [[1,1],[1,0],[0,0],[1,1],[1,1]],
-          [[0,0],[0,0],[1,2],[0,0],[0,0]],
-          [[0,0],[0,0],[0,0],[1,1],[0,0]],
-          [[1,1],[1,1],[0,0],[0,0],[1,0]],
-          [[0,0],[0,2],[1,0],[1,1],[0,0]],
-          [[0,1],[0,0],[2,3],[0,0],[0,0]],
-          [[1,2],[0,0],[2,2],[0,1],[0,0]],
-          [[2,2],[0,0],[4,4],[1,0],[1,0]],
-          [[2,2],[0,0],[1,0],[3,5],[0,0]],
-          [[1,4],[2,2],[1,1],[2,0],[1,1]],
-          [[2,2],[3,3],[2,2],[0,2],[0,0]],
-          [[3,2],[1,1],[0,0],[5,4],[2,3]]
-        ],
-        [
-          '- Round 9 (down): Michael bid 0, won 2 — formula gives -2 (total 132); paper subtracted 4 (total 130).',
-          '- Round 4 (down): Paper recorded all 5 players making their bids (M:0, J:1, H:0, O:2, S:0), summing to 3 tricks in a 4-card round (flagged by Won Check).',
-          '- Round 8 (up): Hilary bid 1, won 1 — formula gives +11 (total 185); paper added +10 (total 184).'
-        ]
-      ),
-      buildSeedGame(
-        '20251005', '2025-10-05', '10-1-10', 'Quadratic',
-        ['Oliver', 'Orbay', 'Ellie', 'Sabrina', '思斯'], 2,
-        [
-          [[1,1],[3,2],[3,2],[4,4],[1,1]],
-          [[2,2],[0,0],[1,1],[2,2],[3,4]],
-          [[2,2],[3,2],[2,4],[0,0],[0,0]],
-          [[2,1],[1,1],[2,1],[1,2],[2,2]],
-          [[1,0],[1,1],[2,1],[0,1],[1,3]],
-          [[2,1],[2,2],[1,1],[1,1],[0,0]],
-          [[0,1],[0,0],[1,1],[1,1],[1,1]],
-          [[0,0],[1,1],[1,1],[0,1],[0,0]],
-          [[1,1],[0,0],[0,0],[1,0],[1,1]],
-          [[0,0],[0,0],[0,0],[0,1],[1,0]],
-          [[0,1],[1,1],[0,0],[0,0],[0,0]],
-          [[0,0],[0,0],[2,1],[1,0],[2,2]],
-          [[2,4],[0,0],[1,0],[0,0],[0,0]],
-          [[2,2],[3,1],[0,0],[2,2],[0,0]],
-          [[1,0],[2,2],[3,3],[1,1],[0,0]],
-          [[2,2],[1,1],[2,2],[1,0],[2,2]],
-          [[1,1],[1,1],[4,3],[1,1],[2,2]],
-          [[3,3],[4,4],[0,0],[2,2],[1,0]],
-          [[6,0],[2,3],[4,3],[4,3],[1,1]]
-        ]
-      ),
-      buildSeedGame(
-        '20251004', '2025-10-04', '10-1-10', 'Quadratic',
-        ['思斯', 'Ellie', 'Sabrina', 'Orbay', 'Oliver'], 4,
-        [
-          [[4,3],[2,1],[1,2],[5,4],[0,0]],
-          [[0,0],[3,3],[1,3],[3,3],[1,0]],
-          [[2,1],[1,2],[2,1],[2,2],[2,2]],
-          [[1,1],[4,4],[1,1],[2,0],[1,1]],
-          [[1,1],[2,4],[1,1],[1,0],[2,0]],
-          [[2,2],[0,0],[1,2],[2,0],[1,1]],
-          [[1,1],[2,2],[0,0],[0,1],[0,0]],
-          [[0,0],[0,0],[0,0],[1,1],[3,2]],
-          [[1,0],[1,2],[0,0],[1,0],[0,0]],
-          [[0,0],[0,0],[0,0],[0,0],[1,1]],
-          [[0,0],[0,0],[1,2],[0,0],[0,0]],
-          [[1,1],[0,0],[1,1],[1,0],[1,1]],
-          [[1,1],[1,1],[1,0],[2,0],[2,2]],
-          [[2,1],[1,1],[1,0],[2,2],[1,1]],
-          [[0,0],[1,2],[1,1],[3,2],[2,1]],
-          [[1,1],[2,1],[1,2],[0,0],[2,3]],
-          [[1,1],[1,1],[2,2],[1,1],[4,3]],
-          [[0,0],[3,2],[1,1],[1,1],[5,5]],
-          [[2,2],[0,0],[3,2],[2,2],[2,4]]
-        ]
-      ),
-      buildSeedGame(
-        'Undated 1', '', '10-1-10', 'Quadratic',
-        ['Michael', '思斯', 'Oliver', 'Hilary', 'Jeremy'], 0,
-        [
-          [[4,4],[3,5],[0,0],[1,1],[0,0]],
-          [[2,3],[3,3],[0,0],[1,1],[2,2]],
-          [[2,2],[1,1],[3,3],[0,0],[1,2]],
-          [[2,2],[2,2],[0,0],[0,1],[2,2]],
-          [[1,0],[3,4],[2,1],[1,1],[0,0]],
-          [[1,0],[0,0],[1,2],[2,2],[2,1]],
-          [[1,2],[1,1],[1,0],[0,0],[0,0]],
-          [[2,2],[1,0],[0,0],[1,1],[0,0]],
-          [[0,0],[0,0],[2,1],[1,1],[0,0]],
-          [[0,0],[1,1],[0,0],[0,0],[0,0]],
-          [[0,0],[2,2],[0,0],[0,0],[1,0]],
-          [[0,0],[0,0],[1,1],[1,2],[0,0]],
-          [[2,2],[0,0],[2,1],[2,1],[0,0]],
-          [[1,0],[0,1],[0,1],[1,1],[2,2]],
-          [[2,3],[0,0],[1,0],[2,2],[0,1]],
-          [[2,1],[0,0],[1,1],[2,2],[3,3]],
-          [[0,0],[4,4],[1,2],[4,2],[1,0]],
-          [[3,3],[1,1],[3,3],[1,1],[0,1]],
-          [[5,3],[3,3],[6,3],[1,1],[0,0]]
-        ],
-        [
-          '- Round 4 (down): Paper scores imply 3 tricks total (M:2, S:1, O:0, H:0, J:0) in a 4-card round.',
-          '- Round 8 (up), 思斯: Bid 4, won 4 gives +26 (total 199); paper added +16 (total 189).',
-          '- Round 10 (up), Oliver: Bid 6, won 3 gives -6 (total 114); paper subtracted 1 (total 119).'
-        ]
-      ),
-      buildSeedGame(
-        'Undated 2', '', '10-1-10', 'Quadratic',
-        ['Oliver', 'Hilary', '思斯', 'Michael'], 0,
-        [
-          [[2,5],[1,1],[1,0],[5,4]],
-          [[1,1],[3,3],[4,3],[2,2]],
-          [[3,3],[1,1],[2,2],[1,2]],
-          [[0,0],[2,3],[2,2],[2,2]],
-          [[1,2],[1,3],[1,0],[2,1]],
-          [[1,2],[1,0],[1,0],[3,3]],
-          [[1,1],[1,0],[1,1],[2,2]],
-          [[1,0],[0,2],[0,0],[1,1]],
-          [[0,0],[1,2],[0,0],[0,0]],
+          [[3,3],[2,2],[2,2],[2,3]],
+          [[2,2],[2,2],[2,2],[2,3]],
+          [[2,2],[2,2],[2,2],[1,2]],
+          [[2,2],[1,1],[2,2],[1,2]],
+          [[1,1],[2,2],[1,1],[1,2]],
+          [[1,1],[1,1],[1,1],[1,2]],
+          [[1,1],[1,1],[1,1],[0,1]],
+          [[1,1],[1,1],[0,0],[0,1]],
+          [[1,1],[0,0],[0,0],[0,1]],
           [[0,0],[0,0],[0,0],[0,1]],
-          [[0,1],[2,1],[1,1],[0,0]],
-          [[1,2],[1,1],[0,0],[0,0]],
-          [[1,1],[1,2],[1,1],[0,0]],
-          [[0,0],[1,4],[0,0],[3,1]],
-          [[1,1],[0,0],[1,1],[2,4]],
-          [[1,1],[1,2],[2,2],[4,2]],
-          [[1,1],[1,1],[3,4],[2,2]],
-          [[1,4],[2,2],[2,2],[3,1]],
-          [[5,3],[3,2],[3,3],[5,2]]
-        ],
-        [
-          '- Paper frequently subtracted diff^2 without adding back tricks won. Formula totals: O 117 (paper 114), H 93 (paper 88), 思斯 171, M 115 (paper 109).',
-          '- Round 2 (up): Paper scores imply 3 tricks total (O:1, H:1, S:1, M:0) in a 2-card round.'
+          [[1,1],[0,0],[0,0],[0,1]],
+          [[1,1],[1,1],[0,0],[0,0]],
+          [[1,1],[1,1],[1,1],[0,0]],
+          [[1,1],[1,1],[1,1],[1,1]],
+          [[2,2],[1,1],[1,1],[1,1]],
+          [[2,2],[2,2],[1,1],[1,1]],
+          [[2,2],[2,2],[2,2],[1,1]],
+          [[2,2],[2,2],[2,2],[2,2]],
+          [[3,3],[2,2],[2,2],[2,3]]
         ]
       ),
       buildSeedGame(
-        'Undated 3', '', '10-1-10', 'Quadratic',
-        ['思斯', 'Oliver', 'Hilary', 'Michael'], 0,
+        '20260110', '2026-01-10', '5-1-5', 'Quadratic',
+        ['Alice', 'Bob', 'Carol', 'Grace', '明'], 2,
         [
-          [[3,2],[0,0],[2,2],[4,6]],
-          [[3,2],[2,1],[1,2],[2,4]],
-          [[1,2],[1,1],[0,0],[4,5]],
-          [[1,3],[1,1],[1,1],[2,2]],
-          [[1,1],[0,0],[2,2],[2,3]],
-          [[0,1],[1,1],[1,3],[0,0]],
-          [[0,0],[1,1],[1,1],[3,2]],
-          [[0,0],[0,1],[0,0],[2,2]],
-          [[0,0],[0,1],[1,1],[0,0]],
-          [[0,0],[1,1],[0,0],[0,0]],
-          [[0,0],[0,1],[0,0],[1,1]],
-          [[0,0],[0,0],[2,2],[2,1]],
-          [[1,2],[0,1],[2,1],[0,0]],
-          [[1,3],[1,1],[1,1],[0,0]],
-          [[2,3],[0,0],[1,1],[2,2]],
-          [[2,2],[2,1],[1,0],[3,2]],
-          [[3,3],[3,2],[1,1],[2,2]],
-          [[4,3],[2,2],[1,1],[3,3]],
-          [[4,3],[5,4],[1,1],[2,2]]
-        ],
-        [
-          '- Round 7 (up): Paper scores imply 5 tricks total (S:2, O:1, H:0, M:2) in a 7-card round.',
-          '- Round 9 (up), 思斯: Bid 4, won 3 gives +2 (total 112); paper added +3 (total 113).'
-        ]
-      ),
-      buildSeedGame(
-        'Undated 4', '', '10-1-10', 'Quadratic',
-        ['Oliver', '思斯', 'Jeremy', 'Michael', 'Hilary'], 0,
-        [
-          [[2,2],[2,1],[0,0],[3,5],[2,2]],
-          [[3,4],[4,3],[0,1],[0,0],[1,1]],
-          [[0,0],[3,4],[0,0],[3,3],[1,1]],
-          [[3,3],[2,2],[1,1],[1,1],[1,1]],
-          [[0,1],[1,1],[0,1],[4,2],[0,1]],
-          [[2,2],[1,1],[1,0],[2,2],[0,0]],
-          [[0,0],[2,1],[1,0],[2,1],[0,2]],
-          [[1,0],[0,0],[0,0],[0,2],[1,1]],
-          [[1,0],[1,0],[2,2],[0,0],[0,0]],
-          [[0,1],[1,0],[0,0],[0,0],[0,0]],
-          [[2,1],[0,0],[1,1],[0,0],[0,0]],
-          [[0,0],[2,1],[1,1],[1,1],[0,0]],
-          [[1,0],[2,1],[0,0],[2,1],[0,0]],
-          [[0,0],[0,0],[0,0],[2,1],[2,4]],
-          [[2,2],[1,1],[0,0],[2,1],[0,2]],
-          [[0,0],[1,1],[1,1],[4,3],[2,2]],
-          [[3,4],[1,0],[0,1],[0,0],[2,2]],
-          [[4,4],[0,1],[1,0],[4,3],[1,1]],
-          [[2,1],[3,3],[5,5],[1,1],[1,0]]
-        ],
-        [
-          '- Round 7 (down): All 5 players scored as making bids (sum = 8 tricks in a 7-card round).',
-          '- Round 4 (up): Paper scores imply 2 tricks total (O:0, S:1, J:0, M:1, H:0) in a 4-card round.',
-          '- Round 8 (up): Paper scores imply 7 tricks total (O:4, S:0, J:1, M:0, H:2) in an 8-card round.'
-        ]
-      ),
-      buildSeedGame(
-        '20180802', '2018-08-02', '1-10-1', 'Linear',
-        ['思斯', 'Oliver', 'Michael', 'Hilary', 'Jeremy'], 4,
-        [
-          [[1,1],[0,0],[0,0],[0,0],[0,0]],
-          [[0,0],[0,0],[1,1],[0,0],[1,1]],
-          [[1,1],[1,1],[0,0],[1,1],[0,0]],
-          [[1,0],[0,1],[1,2],[1,1],[0,0]],
-          [[2,3],[0,0],[0,0],[1,0],[1,2]],
-          [[1,2],[0,0],[1,1],[2,2],[1,1]],
-          [[2,3],[1,1],[0,0],[2,2],[1,1]],
-          [[2,3],[2,2],[1,0],[1,1],[3,2]],
-          [[2,3],[1,1],[3,3],[1,1],[1,1]],
-          [[2,4],[2,2],[3,2],[0,0],[2,2]],
-          [[1,0],[2,2],[1,1],[3,3],[1,3]],
-          [[2,2],[1,1],[0,0],[1,0],[3,5]],
-          [[1,1],[1,1],[1,1],[2,1],[3,3]],
-          [[0,0],[0,0],[2,3],[1,1],[2,2]],
-          [[1,0],[0,0],[1,5],[1,0],[1,0]],
-          [[1,3],[0,0],[0,0],[1,1],[1,0]],
-          [[1,1],[0,0],[1,1],[0,0],[1,1]],
-          [[0,0],[0,0],[0,1],[0,1],[1,0]],
-          [[0,0],[0,0],[0,0],[0,0],[1,1]]
-        ]
-      ),
-      buildSeedGame(
-        '20180731', '2018-07-31', '1-10-1', 'Linear',
-        ['Oliver', 'Michael', 'Jeremy', 'Hilary', '思斯'], 4,
-        [
-          [[0,0],[0,0],[0,0],[1,1],[0,0]],
-          [[1,0],[0,1],[1,1],[0,0],[0,0]],
-          [[0,1],[1,0],[1,1],[1,1],[0,0]],
-          [[0,0],[1,2],[0,0],[0,0],[1,2]],
-          [[1,1],[2,2],[1,1],[0,0],[2,1]],
-          [[1,1],[1,1],[0,0],[3,3],[0,1]],
-          [[3,2],[0,0],[1,1],[3,4],[1,0]],
-          [[0,0],[1,2],[2,2],[1,1],[3,3]],
-          [[2,2],[2,1],[1,1],[2,2],[3,3]],
-          [[1,0],[2,2],[2,4],[1,1],[3,3]],
-          [[2,2],[0,0],[4,5],[1,1],[3,1]],
-          [[3,4],[3,3],[0,0],[0,0],[1,1]],
-          [[1,1],[1,1],[3,3],[0,1],[1,1]],
-          [[1,1],[1,2],[0,0],[1,2],[1,1]],
-          [[0,0],[1,1],[0,1],[2,3],[1,0]],
-          [[0,0],[0,0],[0,0],[1,2],[1,2]],
-          [[1,2],[0,0],[1,1],[0,0],[1,0]],
-          [[2,1],[0,0],[0,0],[1,1],[0,0]],
-          [[0,0],[0,0],[0,0],[0,0],[1,1]]
-        ]
-      ),
-      buildSeedGame(
-        '20180729', '2018-07-29', '1-10-1', 'Linear',
-        ['思斯', 'Jeremy', 'Michael', 'Hilary', 'Oliver'], 3,
-        [
-          [[1,1],[0,0],[0,0],[0,0],[0,0]],
-          [[1,1],[1,1],[0,0],[0,0],[0,0]],
-          [[1,1],[0,0],[0,1],[0,1],[0,0]],
-          [[2,2],[0,0],[1,0],[1,2],[1,0]],
-          [[0,0],[2,2],[1,1],[1,2],[0,0]],
-          [[2,2],[0,0],[2,3],[0,0],[1,1]],
-          [[2,2],[2,1],[0,0],[3,3],[1,1]],
-          [[3,4],[1,1],[2,3],[0,0],[1,0]],
-          [[1,1],[3,5],[0,0],[1,1],[2,2]],
-          [[2,1],[0,0],[3,3],[2,2],[2,4]],
-          [[2,1],[1,1],[3,3],[2,2],[0,2]],
-          [[1,1],[1,1],[1,1],[3,3],[1,2]],
-          [[2,2],[0,0],[2,2],[2,3],[0,0]],
-          [[2,1],[1,1],[1,1],[2,3],[1,0]],
-          [[1,1],[0,0],[0,0],[1,1],[2,3]],
-          [[1,0],[1,1],[1,1],[0,0],[0,2]],
-          [[0,0],[0,1],[0,0],[0,2],[3,0]],
-          [[0,0],[0,0],[0,0],[0,0],[2,2]],
-          [[0,0],[0,0],[1,1],[0,0],[1,0]]
+          [[1,1],[1,1],[1,1],[1,1],[0,1]],
+          [[1,1],[1,1],[1,1],[0,0],[0,1]],
+          [[1,1],[0,0],[1,1],[0,0],[0,1]],
+          [[0,0],[1,1],[0,0],[0,0],[0,1]],
+          [[0,0],[0,0],[0,0],[0,0],[0,1]],
+          [[1,1],[0,0],[0,0],[0,0],[0,1]],
+          [[1,1],[1,1],[0,0],[0,0],[0,1]],
+          [[1,1],[1,1],[1,1],[0,0],[0,1]],
+          [[1,1],[1,1],[1,1],[1,1],[0,1]]
         ]
       )
     ];
 
     return {
       spreadsheetName: 'Tens Scores (Local Preview)',
-      knownPlayers: ['Oliver', '思斯', 'Michael', 'Hilary', 'Jeremy', 'Orbay', 'Ellie', 'Sabrina', 'Octavia', 'Katya', 'Luke'],
+      knownPlayers: ['Alice', 'Bob', 'Carol', 'Dave', 'Eve', 'Frank', 'Grace', '明'],
       games: games
     };
   }
@@ -3500,6 +3448,7 @@
         tabName: g.gameId,
         dateStr: g.dateStr,
         format: g.format,
+        displayFormat: g.displayFormat,
         scoringSystem: g.scoringSystem,
         playerCount: g.playerCount,
         winner: g.winner,
@@ -3519,6 +3468,7 @@
           tabName: g.gameId,
           dateStr: g.dateStr,
           format: g.format,
+          displayFormat: g.displayFormat,
           scoringSystem: g.scoringSystem,
           playerCount: g.playerCount,
           players: g.players.slice(),
@@ -3689,6 +3639,7 @@
                 rd.roundIndex = idx;
                 return rd;
               });
+              eeGame.format = inferFormatFromCards(eeGame.rounds.map(function (rd) { return rd.cards; })) || eeGame.format;
               eeGame.notes = (eeGame.notes || []).slice();
               eeGame.notes.push('- Ended early after R' + eeGame.completedRounds + ' of ' + origTotal);
               recalcGameState(eeGame);
@@ -3820,10 +3771,12 @@
     standingsExpanded: false,
     draftBids: [],
     draftWons: [],
+    bidPreselected: [],
+    wonPreselected: [],
     playCounts: [],
     trickHistory: [],
     wonPrefillSource: null, // 'play' | 'bids' | null
-    reviewEditPlayer: null,
+    reviewExpandedPlayers: {},
     syncStatus: 'saved', // saved | dirty | saving | error
     manualSaving: false,
     savingAction: null,
@@ -3834,6 +3787,7 @@
     autoSaveTimer: null,
     pendingAutoSave: null,
     roundSeq: {},
+    inFlightSaves: 0,
     saveQueue: Promise.resolve(),
     hasBooted: false,
     lastFailedPayload: null,
@@ -4146,7 +4100,8 @@
     state.playCounts = game.players.map(function () { return 0; });
     state.trickHistory = [];
     state.wonPrefillSource = null;
-    state.reviewEditPlayer = null;
+    state.reviewExpandedPlayers = {};
+    state.wonPreselected = game.players.map(function () { return false; });
     state.standingsExpanded = false;
 
     // Restore any unsaved local draft for this round (bids/wons and/or playCounts)
@@ -4177,8 +4132,10 @@
       state.autoSaveTimer = setTimeout(function () { flushAutoSave(true); }, AUTOSAVE_DEBOUNCE_MS);
     } else {
       if (roundDraft && !hasPlayData) clearRoundDraftLocal(game.tabName, ri);
-      state.syncStatus = 'saved';
-      state.lastFailedPayload = null;
+      state.syncStatus = state.inFlightSaves > 0 ? 'saving' : 'saved';
+      if (state.inFlightSaves === 0) {
+        state.lastFailedPayload = null;
+      }
     }
 
     // If no non-zero playCounts draft exists, sync Play tab counts from draftWons
@@ -4189,6 +4146,13 @@
     var allBidsIn = state.draftBids.every(function (v) { return v !== null && v !== undefined; });
     var allWonsIn = state.draftWons.every(function (v) { return v !== null && v !== undefined; });
     var anyWonIn = state.draftWons.some(function (v) { return v !== null && v !== undefined; });
+
+    state.bidPreselected = state.draftBids.map(function (v) { return v === null || v === undefined; });
+    for (var bi = 0; bi < state.draftBids.length; bi++) {
+      if (state.bidPreselected[bi]) {
+        state.draftBids[bi] = 0;
+      }
+    }
 
     if (preferredPhase) {
       state.phase = preferredPhase;
@@ -4244,6 +4208,7 @@
     var playTotal = state.playCounts.reduce(function (acc, n) { return acc + (Number(n) || 0); }, 0);
     if (playTotal > 0) {
       state.draftWons = state.playCounts.map(function (n) { return Math.max(0, Number(n) || 0); });
+      state.wonPreselected = game.players.map(function () { return false; });
       state.wonPrefillSource = 'play';
       scheduleAutoSave();
       return true;
@@ -4252,6 +4217,7 @@
     var anyBid = state.draftBids.some(function (v) { return v !== null && v !== undefined; });
     if (anyBid) {
       state.draftWons = state.draftBids.map(function (v) { return (v !== null && v !== undefined) ? v : null; });
+      state.wonPreselected = state.draftWons.map(function (v) { return v !== null && v !== undefined; });
       syncPlayCountsFromWons();
       state.wonPrefillSource = 'bids';
       scheduleAutoSave();
@@ -4464,25 +4430,33 @@
     return enqueueRoundSave(job, { background: isBackground !== false });
   }
 
+  function applyRoundOptimistic(game, roundIndex, bids, wons) {
+    if (!game || !game.rounds || !game.rounds[roundIndex]) return game;
+    game.rounds[roundIndex].bids = bids.slice();
+    game.rounds[roundIndex].wons = wons.slice();
+    return recalcGameState(game);
+  }
+
   function enqueueRoundSave(payload, opts) {
     var isBackground = Boolean(opts && opts.background);
     var onSuccess = opts && opts.onSuccess;
     var actionName = (opts && opts.actionName) || null;
     var key = roundSeqKey(payload.tabName, payload.roundIndex);
+    state.inFlightSaves += 1;
 
     var run = function () {
       // Skip stale background saves superseded by a newer edit for the same round
       if (isBackground && state.roundSeq[key] && payload.seq !== undefined && payload.seq < state.roundSeq[key]) {
+        state.inFlightSaves = Math.max(0, state.inFlightSaves - 1);
         return Promise.resolve();
       }
       if (!isBackground) {
         state.manualSaving = true;
         state.savingAction = actionName;
       }
-      var viewingThisRound = state.currentGame &&
-        state.currentGame.tabName === payload.tabName &&
-        state.currentRoundIndex === payload.roundIndex;
-      if (viewingThisRound) {
+      var viewingThisGame = state.currentGame &&
+        state.currentGame.tabName === payload.tabName;
+      if (viewingThisGame) {
         state.syncStatus = 'saving';
         render();
       }
@@ -4494,17 +4468,24 @@
         wons: payload.wons
       })
         .then(function (res) {
+          state.inFlightSaves = Math.max(0, state.inFlightSaves - 1);
           var isLatest = (payload.seq === undefined) || (state.roundSeq[key] === payload.seq);
           if (isLatest) {
             clearRoundDraftLocal(payload.tabName, payload.roundIndex);
           }
           if (state.currentGame && state.currentGame.tabName === payload.tabName) {
-            state.currentGame = res.game;
+            if (state.inFlightSaves === 0 && !state.pendingAutoSave) {
+              state.currentGame = res.game;
+            } else if (isLatest && res.game && res.game.rounds && res.game.rounds[payload.roundIndex]) {
+              state.currentGame.rounds[payload.roundIndex] = res.game.rounds[payload.roundIndex];
+              recalcGameState(state.currentGame);
+            }
           }
           if (state.currentGame &&
               state.currentGame.tabName === payload.tabName &&
-              state.currentRoundIndex === payload.roundIndex &&
-              isLatest) {
+              state.inFlightSaves === 0 &&
+              !state.pendingAutoSave &&
+              state.syncStatus !== 'error') {
             state.syncStatus = 'saved';
             state.lastFailedPayload = null;
           }
@@ -4517,25 +4498,64 @@
           render();
         })
         .catch(function (err) {
+          state.inFlightSaves = Math.max(0, state.inFlightSaves - 1);
           if (!isBackground) {
             state.manualSaving = false;
             state.savingAction = null;
           }
-          if (state.currentGame &&
-              state.currentGame.tabName === payload.tabName &&
-              state.currentRoundIndex === payload.roundIndex) {
+          if (state.currentGame && state.currentGame.tabName === payload.tabName) {
             state.lastFailedPayload = payload;
             state.syncStatus = 'error';
           }
-          if (!isBackground) {
-            showToast('Save failed — tap retry');
-          }
+          showToast('Save failed — tap retry');
           render();
         });
     };
 
     state.saveQueue = state.saveQueue.then(run, run);
     return state.saveQueue;
+  }
+
+  function persistRoundBackground(payload) {
+    if (state.autoSaveTimer) {
+      clearTimeout(state.autoSaveTimer);
+      state.autoSaveTimer = null;
+    }
+    if (state.pendingAutoSave) {
+      var prev = state.pendingAutoSave;
+      state.pendingAutoSave = null;
+      if (prev.tabName !== payload.tabName || prev.roundIndex !== payload.roundIndex) {
+        enqueueRoundSave(prev, { background: true });
+      }
+    }
+
+    var currentRound = state.currentGame &&
+      state.currentGame.tabName === payload.tabName &&
+      state.currentGame.rounds[payload.roundIndex];
+    var alreadySynced = currentRound &&
+      state.syncStatus === 'saved' &&
+      state.inFlightSaves === 0 &&
+      arraysEqual(currentRound.bids, payload.bids) &&
+      arraysEqual(currentRound.wons, payload.wons);
+
+    applyRoundOptimistic(state.currentGame, payload.roundIndex, payload.bids, payload.wons);
+
+    if (alreadySynced) {
+      return Promise.resolve();
+    }
+
+    var seq = bumpRoundSeq(payload.tabName, payload.roundIndex);
+    var job = {
+      tabName: payload.tabName,
+      roundIndex: payload.roundIndex,
+      bids: payload.bids.slice(),
+      wons: payload.wons.slice(),
+      seq: seq
+    };
+    state.lastFailedPayload = job;
+    state.syncStatus = 'saving';
+    saveRoundDraftLocal(job.tabName, job.roundIndex, job.bids, job.wons);
+    return enqueueRoundSave(job, { background: true });
   }
 
   function persistRound(payload, onSuccess, actionName) {
@@ -4595,7 +4615,9 @@
               '</span>' +
             '</div>' +
           '</div>' +
-          '<button class="top-cta" data-action="go-new-game">+ New Game</button>' +
+          (v === 'leaderboard'
+            ? '<button class="top-cta" data-action="go-new-game">+ New Game</button>'
+            : '') +
         '</header>'
       );
     }
@@ -4630,7 +4652,7 @@
     var game = state.currentGame;
     var title = game ? formatGameLabel(game) : 'Game';
     var sub = game
-      ? (game.format + ' · ' + normalizeScoringSystem(game.scoringSystem || game.format) + (game.playerCount !== 5 ? (' · ' + game.playerCount + 'P') : ''))
+      ? (formatMetaSummary(game) + (game.playerCount !== 5 ? (' · ' + game.playerCount + 'P') : ''))
       : '';
     var toggleLabel = state.gameSubView === 'round' ? 'Scorecard' : 'Play';
     var toggleAction = state.gameSubView === 'round' ? 'show-scorecard' : 'show-round';
@@ -4674,7 +4696,7 @@
         : '';
       html.push(
         '<div class="card hero-card">' +
-          '<div class="hero-eyebrow">Game in Progress · ' + escapeHtml(ag.format + ' · ' + normalizeScoringSystem(ag.scoringSystem || ag.format)) + '</div>' +
+          '<div class="hero-eyebrow">Game in Progress · ' + escapeHtml(formatMetaSummary(ag)) + '</div>' +
           '<h2 class="hero-title">' + escapeHtml(agPlayersTitle) + '</h2>' +
           '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
           '<div class="hero-meta">' +
@@ -4691,6 +4713,9 @@
               '</button>'
             : '') +
         '</div>'
+      );
+      html.push(
+        '<button class="btn btn-secondary" data-action="go-new-game">+ Start New Game</button>'
       );
     } else {
       html.push(
@@ -4742,7 +4767,7 @@
         var countPill = pCount !== 5
           ? '<span class="pill pill-blue">' + pCount + 'P</span>'
           : '';
-        var formatBadge = escapeHtml(g.format || '10-1-10') + ' · ' + scoring;
+        var formatBadge = escapeHtml(formatMetaSummary(g));
         var statusPill = g.inProgress
           ? '<span class="pill pill-amber">' + g.completedRounds + '/' + g.totalRounds + '</span>'
           : '<span class="pill ' + (isLinear ? 'pill-muted' : 'pill-green') + '">' + formatBadge + '</span>';
@@ -5167,20 +5192,26 @@
 
     var bidSum = 0;
     var missingBids = 0;
-    var lastMissingBidIdx = -1;
+    var unconfirmedBids = 0;
     var enteredBids = 0;
     for (var i = 0; i < bids.length; i++) {
-      if (bids[i] === null || bids[i] === undefined) {
+      var isNullBid = (bids[i] === null || bids[i] === undefined);
+      var isPreBid = Boolean(state.bidPreselected && state.bidPreselected[i]);
+      if (isNullBid) {
         missingBids += 1;
-        lastMissingBidIdx = i;
+        unconfirmedBids += 1;
       } else {
         bidSum += bids[i];
-        enteredBids += 1;
+        if (isPreBid) {
+          unconfirmedBids += 1;
+        } else {
+          enteredBids += 1;
+        }
       }
     }
     var leftToCall = cards - bidSum;
     var equalViolated = (cards > 1 && missingBids === 0 && bidSum === cards);
-    var equalTargetIdx = missingBids === 1 ? lastMissingBidIdx : (equalViolated ? dealerIdx : -1);
+    var equalTargetIdx = (cards > 1 && (enteredBids > 0 || equalViolated)) ? dealerIdx : -1;
     var equalHighlightVal = equalTargetIdx !== -1 ? getEqualizingBidForTarget(cards, bids, equalTargetIdx) : null;
 
     var playCounts = state.playCounts.length === game.players.length
@@ -5236,7 +5267,7 @@
     if (state.phase === 'bid') {
       // Sticky HUD for Bidding
       var bidStatusHtml = '';
-      if (missingBids > 0) {
+      if (unconfirmedBids > 0) {
         if (leftToCall > 0) {
           bidStatusHtml = '<span class="hud-stat">' + leftToCall + ' left to call</span>';
         } else if (leftToCall < 0) {
@@ -5251,7 +5282,8 @@
       var calledSummaryItems = [];
       order.forEach(function (pIdx) {
         var cb = bids[pIdx];
-        if (cb !== null && cb !== undefined) {
+        var isPre = Boolean(state.bidPreselected && state.bidPreselected[pIdx]);
+        if (cb !== null && cb !== undefined && !isPre) {
           calledSummaryItems.push(
             '<span class="hud-call-item">' + escapeHtml(game.players[pIdx]) + ' <span class="hud-call-val">' + cb + '</span></span>'
           );
@@ -5287,16 +5319,19 @@
         var isDealer = pIdx === dealerIdx;
         var isLeads = pos === 0;
         var currentBid = bids[pIdx];
-        var hasVal = currentBid !== null && currentBid !== undefined;
+        var isBidPre = Boolean(state.bidPreselected && state.bidPreselected[pIdx]);
+        var hasVal = currentBid !== null && currentBid !== undefined && !isBidPre;
         var curPts = priorTotals[pIdx] || 0;
         var rangeInfo = computeCallToWinRange(game, ri, pIdx, bids, priorTotals);
 
         var buttons = [];
         for (var v = 0; v <= cards; v++) {
           var isEqWarn = (cards > 1 && pIdx === equalTargetIdx && equalHighlightVal === v);
+          var isSelected = (currentBid === v);
           buttons.push(
             '<button class="num-btn' +
-              (currentBid === v ? ' selected' : '') +
+              (isSelected ? ' selected' : '') +
+              (isSelected && isBidPre ? ' is-preselected' : '') +
               (isEqWarn ? ' is-equal-warn' : '') + '"' +
               ' data-action="set-bid" data-p="' + pIdx + '" data-v="' + v + '">' +
               v +
@@ -5424,22 +5459,6 @@
         '</div>'
       );
 
-      if (state.wonPrefillSource === 'play') {
-        html.push(
-          '<div class="prefill-banner from-play">' +
-            '<span>Pre-filled from Play</span>' +
-            '<button class="btn-ghost" data-action="clear-wons" style="min-height:26px;padding:2px 8px;color:var(--green-900)">Clear</button>' +
-          '</div>'
-        );
-      } else if (state.wonPrefillSource === 'bids') {
-        html.push(
-          '<div class="prefill-banner from-bids">' +
-            '<span>Pre-filled from bids</span>' +
-            '<button class="btn-ghost" data-action="clear-wons" style="min-height:26px;padding:2px 8px;color:var(--blue-text)">Clear</button>' +
-          '</div>'
-        );
-      }
-
       order.forEach(function (pIdx, pos) {
         var name = game.players[pIdx];
         var isDealer = pIdx === dealerIdx;
@@ -5451,40 +5470,52 @@
         var curPts = priorTotals[pIdx] || 0;
         var madeBid = hasBid && hasWon && bVal === wVal;
         var missedBid = hasBid && hasWon && bVal !== wVal;
-        var isEditing = state.reviewEditPlayer === pIdx;
+        var isWonPre = Boolean(state.wonPreselected && state.wonPreselected[pIdx]);
+        var isExpanded = Boolean(state.reviewExpandedPlayers && state.reviewExpandedPlayers[pIdx]);
         var previewScore = (hasBid && hasWon) ? computeRoundScore(bVal, wVal, scoringSystem) : null;
 
         var cardCls = 'review-card' +
-          (madeBid ? ' is-made' : (missedBid ? ' is-miss' : '')) +
-          (isEditing ? ' is-editing' : '');
+          (madeBid ? ' is-made' : (missedBid ? ' is-miss' : ''));
 
-        var subTxt = (madeBid ? '✓ ' : '') +
-          (hasBid ? ('Called ' + bVal) : 'Not called') +
-          ' · Won ' + (hasWon ? wVal : '—');
+        var subTxt = hasBid ? ('Called ' + bVal) : 'Not called';
 
         var deltaTxt = previewScore !== null ? formatSigned(previewScore) : '—';
         var totalTxt = previewScore !== null ? ('→ ' + (curPts + previewScore)) : (curPts + ' pts');
 
-        var gridHtml = '';
-        if (isEditing) {
-          var buttons = [];
-          for (var v = 0; v <= cards; v++) {
-            var isBidTarget = hasBid && v === bVal;
-            var isMiss = hasBid && wVal === v && v !== bVal;
-            var isFillHint = canAutoFillWon && pIdx === lastMissingWonIdx && v === remainingTricks;
-            buttons.push(
-              '<button class="num-btn' +
-                (wVal === v ? ' selected' : '') +
-                (isMiss ? ' is-won-miss' : '') +
-                (isBidTarget ? ' is-bid-target' : '') +
-                (isFillHint ? ' is-autofill-hint' : '') + '"' +
-                ' data-action="set-won" data-p="' + pIdx + '" data-v="' + v + '">' +
-                v +
-              '</button>'
-            );
-          }
-          gridHtml = '<div class="review-grid-wrap"><div class="num-grid">' + buttons.join('') + '</div></div>';
+        var centerVal = hasWon ? wVal : (hasBid ? bVal : 0);
+        var win = getReviewNumberWindow(cards, centerVal, isExpanded);
+
+        function buildReviewBtn(v) {
+          var isBidTarget = hasBid && v === bVal;
+          var isMiss = hasBid && wVal === v && v !== bVal;
+          var isFillHint = canAutoFillWon && pIdx === lastMissingWonIdx && v === remainingTricks;
+          var isSel = (wVal === v);
+          return (
+            '<button class="num-btn' +
+              (isSel ? ' selected' : '') +
+              (isSel && isWonPre ? ' is-preselected' : '') +
+              (isMiss ? ' is-won-miss' : '') +
+              (isBidTarget ? ' is-bid-target' : '') +
+              (isFillHint ? ' is-autofill-hint' : '') + '"' +
+              ' data-action="set-won" data-p="' + pIdx + '" data-v="' + v + '">' +
+              v +
+            '</button>'
+          );
         }
+
+        var buttons = win.values.map(buildReviewBtn);
+        if (win.isTruncated) {
+          buttons.push(
+            '<button class="review-expand-btn" data-action="toggle-review-expand" data-p="' + pIdx + '" aria-label="Show all numbers">···</button>'
+          );
+        } else if (win.canCollapse) {
+          buttons.splice(
+            Math.min(5, buttons.length),
+            0,
+            '<button class="review-expand-btn" data-action="toggle-review-expand" data-p="' + pIdx + '" aria-label="Show fewer numbers">▴</button>'
+          );
+        }
+        var btnGridHtml = '<div class="review-btn-grid" data-review-p="' + pIdx + '">' + buttons.join('') + '</div>';
 
         html.push(
           '<div class="' + cardCls + '">' +
@@ -5492,22 +5523,21 @@
               '<div class="review-card-left">' +
                 '<div class="review-name-row">' +
                   '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
+                '</div>' +
+                '<div class="review-sub">' +
+                  '<span>' + escapeHtml(subTxt) + '</span>' +
                   (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
                   (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
                 '</div>' +
-                '<div class="review-sub">' + escapeHtml(subTxt) + '</div>' +
               '</div>' +
+              btnGridHtml +
               '<div class="review-card-right">' +
                 '<div class="review-score-stack">' +
                   '<span class="review-delta">' + escapeHtml(deltaTxt) + '</span>' +
                   '<span class="review-total">' + escapeHtml(totalTxt) + '</span>' +
                 '</div>' +
-                '<button class="review-edit-btn' + (isEditing ? ' active' : '') + '" data-action="toggle-review-edit" data-p="' + pIdx + '">' +
-                  (isEditing ? 'Done' : 'Edit') +
-                '</button>' +
               '</div>' +
             '</div>' +
-            gridHtml +
           '</div>'
         );
       });
@@ -5820,7 +5850,7 @@
           '<div style="font-size:40px;line-height:1.1;margin-bottom:4px">🏆</div>' +
           '<div class="hero-eyebrow">Game Complete</div>' +
           '<h2 class="hero-title" style="font-size:26px;margin-bottom:4px">' + escapeHtml(game.winner) + '</h2>' +
-          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(formatGameLabel(game)) + ' · ' + escapeHtml(game.format + ' · ' + normalizeScoringSystem(game.scoringSystem || game.format)) + ' · Saved to sheet</div>' +
+          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(formatGameLabel(game)) + ' · ' + escapeHtml(formatMetaSummary(game)) + ' · Saved to sheet</div>' +
         '</div>' +
         '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
           '<span class="field-label" style="margin-bottom:2px">Final Standings</span>' +
@@ -6581,15 +6611,13 @@
       } else if (nextPhase === 'play' && state.draftWons.some(function (v) { return v !== null && v !== undefined; })) {
         syncPlayCountsFromWons();
       }
-      state.reviewEditPlayer = null;
+      state.reviewExpandedPlayers = {};
       state.standingsExpanded = false;
       state.phase = nextPhase;
       saveSessionLocal();
       render();
-    } else if (action === 'toggle-review-edit') {
-      var rep = Number(target.getAttribute('data-p'));
-      state.reviewEditPlayer = (state.reviewEditPlayer === rep) ? null : rep;
-      render();
+    } else if (action === 'toggle-review-expand') {
+      toggleReviewExpandAnimated(Number(target.getAttribute('data-p')));
     } else if (action === 'play-add') {
       var pap = Number(target.getAttribute('data-p'));
       if (state.currentGame) {
@@ -6654,7 +6682,7 @@
       }
     } else if (action === 'finish-play-round') {
       prefillWonsIfEmpty(true);
-      state.reviewEditPlayer = null;
+      state.reviewExpandedPlayers = {};
       state.standingsExpanded = false;
       state.phase = 'won';
       saveSessionLocal();
@@ -6662,6 +6690,7 @@
       render();
     } else if (action === 'clear-wons') {
       state.draftWons = state.draftWons.map(function () { return null; });
+      state.wonPreselected = state.draftWons.map(function () { return false; });
       state.playCounts = state.draftWons.map(function () { return 0; });
       state.trickHistory = [];
       state.wonPrefillSource = null;
@@ -6671,12 +6700,14 @@
       var bp = Number(target.getAttribute('data-p'));
       var bv = Number(target.getAttribute('data-v'));
       state.draftBids[bp] = bv;
+      if (state.bidPreselected) state.bidPreselected[bp] = false;
       scheduleAutoSave();
       render();
     } else if (action === 'set-won') {
       var wp = Number(target.getAttribute('data-p'));
       var wv = Number(target.getAttribute('data-v'));
       state.draftWons[wp] = wv;
+      if (state.wonPreselected) state.wonPreselected[wp] = false;
       syncSinglePlayCountFromWon(wp, wv);
       state.wonPrefillSource = null;
       scheduleAutoSave();
@@ -6685,45 +6716,46 @@
       var ap = Number(target.getAttribute('data-p'));
       var av = Number(target.getAttribute('data-v'));
       state.draftWons[ap] = av;
+      if (state.wonPreselected) state.wonPreselected[ap] = false;
       syncSinglePlayCountFromWon(ap, av);
       state.wonPrefillSource = null;
       scheduleAutoSave();
       render();
     } else if (action === 'save-bids' || action === 'save-bids-force') {
-      persistRound({
+      persistRoundBackground({
         tabName: state.currentGame.tabName,
         roundIndex: state.currentRoundIndex,
         bids: state.draftBids.slice(),
         wons: state.draftWons.slice()
-      }, function () {
-        state.phase = 'play';
-        state.standingsExpanded = false;
-        saveSessionLocal();
-        window.scrollTo(0, 0);
-      }, action);
+      });
+      state.phase = 'play';
+      state.standingsExpanded = false;
+      saveSessionLocal();
+      window.scrollTo(0, 0);
+      render();
     } else if (action === 'save-round' || action === 'save-round-force') {
       var ri = state.currentRoundIndex;
       var game = state.currentGame;
       var isLast = ri === game.totalRounds - 1;
-      persistRound({
+      persistRoundBackground({
         tabName: game.tabName,
         roundIndex: ri,
         bids: state.draftBids.slice(),
         wons: state.draftWons.slice()
-      }, function (updated) {
-        if (isLast && updated.completedRounds === updated.totalRounds) {
-          state.view = 'complete';
-          state.standingsExpanded = false;
-          saveSessionLocal();
-        } else if (!isLast) {
-          selectRound(ri + 1, 'bid', true);
-          showToast('Round ' + (ri + 1) + ' saved');
-        } else {
-          state.standingsExpanded = false;
-          showToast('Round saved');
-        }
-        window.scrollTo(0, 0);
-      }, action);
+      });
+      if (isLast && game.completedRounds === game.totalRounds) {
+        state.view = 'complete';
+        state.standingsExpanded = false;
+        saveSessionLocal();
+      } else if (!isLast) {
+        selectRound(ri + 1, 'bid', true);
+        showToast('Round ' + (ri + 1) + ' saved');
+      } else {
+        state.standingsExpanded = false;
+        showToast('Round saved');
+      }
+      window.scrollTo(0, 0);
+      render();
     } else if (action === 'flush-autosave') {
       flushAutoSave(false);
     } else if (action === 'retry-sync') {

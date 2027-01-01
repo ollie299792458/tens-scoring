@@ -927,11 +927,17 @@
     opacity: 0.35;
   }
 
-  /* Live Game — Morphing Standings Strip (Pills <-> Rows, no duplication) */
+  /* Live Game — Unified Expanding Standings Card (No pills when collapsed, no button styling) */
   .standings-wrap {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: 4px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 6px 8px 6px 10px;
+    cursor: pointer;
   }
 
   .standings-list {
@@ -939,9 +945,9 @@
     min-width: 0;
     display: flex;
     flex-direction: row;
-    gap: 6px;
+    gap: 0;
     overflow-x: auto;
-    padding: 2px 0;
+    padding: 0;
     scrollbar-width: none;
   }
 
@@ -950,23 +956,23 @@
   }
 
   .standing-item {
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 6px 10px;
+    padding: 4px 8px 4px 0;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     white-space: nowrap;
     font-size: 12px;
     flex-shrink: 0;
-    box-shadow: var(--shadow-sm);
     will-change: transform;
   }
 
-  .standing-item.first {
-    border-color: var(--gold);
-    background: #fffbee;
+  .standings-wrap:not(.is-expanded) .standing-item + .standing-item {
+    border-left: 1px solid #e4ede2;
+    padding-left: 8px;
+  }
+
+  .standing-item.first .standing-name {
+    color: #7a5200;
   }
 
   .standing-rank {
@@ -1009,17 +1015,22 @@
   .standings-wrap.is-expanded .standings-list {
     flex-direction: column;
     overflow-x: visible;
-    gap: 6px;
+    gap: 0;
   }
 
   .standings-wrap.is-expanded .standing-item {
     width: 100%;
-    padding: 9px 12px;
+    padding: 8px 4px;
     display: grid;
-    grid-template-columns: 26px 1fr auto auto;
+    grid-template-columns: 24px 1fr auto auto;
     align-items: center;
     gap: 8px;
     font-size: 13px;
+    border-left: none;
+  }
+
+  .standings-wrap.is-expanded .standing-item + .standing-item {
+    border-top: 1px solid #ebf2e9;
   }
 
   .standings-wrap.is-expanded .standing-score {
@@ -1053,24 +1064,25 @@
 
   .standings-toggle-btn {
     flex-shrink: 0;
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    border: 1px solid #c4d5c2;
-    background: #ffffff;
-    color: var(--green-800);
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: var(--muted);
     font-size: 14px;
     font-weight: 800;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    margin-top: 1px;
+    margin-top: 0;
   }
 
   .standings-toggle-btn:active {
-    background: var(--green-100);
+    opacity: 0.6;
   }
 
   .round-bar {
@@ -2186,6 +2198,60 @@
     color: var(--muted);
   }
 
+  .next-lead-card {
+    background: linear-gradient(135deg, #eef4ff 0%, #f7faff 100%);
+    border: 1.5px solid #b8d0f8;
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .next-lead-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .next-lead-eyebrow {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--blue-text);
+  }
+
+  .next-lead-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .next-lead-name {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .next-lead-sub {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .live-section-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    padding: 4px 2px 0;
+  }
+
   .score-leader {
     display: inline-flex;
     align-items: center;
@@ -2368,9 +2434,27 @@
   }
 
   .legend-item {
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font: inherit;
+    color: var(--text);
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    transition: opacity 150ms ease, background 150ms ease, border-color 150ms ease;
+  }
+
+  .legend-item.is-selected {
+    background: var(--green-50);
+    border-color: var(--green-600);
+    color: var(--green-900);
+  }
+
+  .legend-item.is-dimmed {
+    opacity: 0.42;
   }
 
   .legend-dot {
@@ -4154,6 +4238,7 @@
     currentRoundIndex: 0,
     phase: 'bid', // bid | play | won
     standingsExpanded: false,
+    chartSelectedPlayer: null,
     draftBids: [],
     draftWons: [],
     bidPreselected: [],
@@ -4742,6 +4827,7 @@
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
         state.noteInput = '';
+        state.chartSelectedPlayer = null;
 
         var drafts = loadAllRoundDraftsLocal(game.tabName);
         var defaultRi = game.inProgress ? game.nextRoundIndex : 0;
@@ -5505,7 +5591,7 @@
     var expanded = Boolean(state.standingsExpanded);
 
     return (
-      '<div class="standings-wrap' + (expanded ? ' is-expanded' : '') + '">' +
+      '<div class="standings-wrap' + (expanded ? ' is-expanded' : '') + '" data-action="toggle-standings">' +
         '<div class="standings-list">' +
           ranked.map(function (p, i) {
             var isFirst = i === 0 && p.score !== 0;
@@ -5515,13 +5601,13 @@
               '<div class="standing-item' + (isFirst ? ' first' : '') + '" data-player-idx="' + p.idx + '">' +
                 '<span class="standing-rank">' + (i + 1) + '.</span>' +
                 '<span class="standing-name">' + escapeHtml(p.name) + '</span>' +
-                '<span class="standing-score' + (((game.completedRounds > 0 || leaderScore !== 0) && p.score === leaderScore) ? ' score-leader' : '') + '">' + p.score + '</span>' +
+                '<span class="standing-score">' + p.score + '</span>' +
                 '<span class="standing-gap">' + gapText + '</span>' +
               '</div>'
             );
           }).join('') +
         '</div>' +
-        '<button class="standings-toggle-btn" data-action="toggle-standings" aria-label="' + (expanded ? 'Collapse standings' : 'Expand standings') + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
+        '<button type="button" class="standings-toggle-btn" data-action="toggle-standings" aria-label="' + (expanded ? 'Collapse standings' : 'Expand standings') + '" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
           '<span class="standings-toggle-chevron">▾</span>' +
         '</button>' +
       '</div>'
@@ -6177,26 +6263,53 @@
       );
     }
 
-    var paths = series.map(function (pts, pIdx) {
+    var sel = (typeof state.chartSelectedPlayer === 'number' && state.chartSelectedPlayer >= 0 && state.chartSelectedPlayer < players.length)
+      ? state.chartSelectedPlayer
+      : null;
+
+    var seriesOrder = players.map(function (_, pIdx) { return pIdx; });
+    if (sel !== null) {
+      seriesOrder = seriesOrder.filter(function (pIdx) { return pIdx !== sel; });
+      seriesOrder.push(sel);
+    }
+
+    var paths = seriesOrder.map(function (pIdx) {
+      var pts = series[pIdx];
       var d = pts.map(function (val, i) {
         return (i === 0 ? 'M' : 'L') + xPos(i).toFixed(1) + ',' + yPos(val).toFixed(1);
       }).join(' ');
       var lastX = xPos(pts.length - 1).toFixed(1);
       var lastY = yPos(pts[pts.length - 1]).toFixed(1);
       var color = PLAYER_COLORS[pIdx % PLAYER_COLORS.length];
+      var isSel = sel === pIdx;
+      var isDim = sel !== null && !isSel;
+      var strokeW = isSel ? '3.4' : (isDim ? '1.6' : '2.2');
+      var opacity = isDim ? '0.18' : '1';
+      var dots = '';
+      if (isSel) {
+        dots = pts.map(function (val, i) {
+          var r = i === pts.length - 1 ? '3.8' : '2.6';
+          return '<circle cx="' + xPos(i).toFixed(1) + '" cy="' + yPos(val).toFixed(1) + '" r="' + r + '" fill="' + color + '" opacity="1"/>';
+        }).join('');
+      } else {
+        var rEnd = isDim ? '2.2' : '3';
+        dots = '<circle cx="' + lastX + '" cy="' + lastY + '" r="' + rEnd + '" fill="' + color + '" opacity="' + opacity + '"/>';
+      }
       return (
-        '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>' +
-        '<circle cx="' + lastX + '" cy="' + lastY + '" r="3" fill="' + color + '"/>'
+        '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + strokeW + '" opacity="' + opacity + '" stroke-linejoin="round" stroke-linecap="round"/>' +
+        dots
       );
     }).join('');
 
     var legend = players.map(function (name, pIdx) {
       var color = PLAYER_COLORS[pIdx % PLAYER_COLORS.length];
+      var isSel = sel === pIdx;
+      var cls = 'legend-item' + (isSel ? ' is-selected' : (sel !== null ? ' is-dimmed' : ''));
       return (
-        '<span class="legend-item">' +
+        '<button type="button" class="' + cls + '" data-action="toggle-chart-player" data-p="' + pIdx + '" aria-pressed="' + (isSel ? 'true' : 'false') + '">' +
           '<span class="legend-dot" style="background:' + color + '"></span>' +
           escapeHtml(name) + ' (' + game.totals.scores[pIdx] + ')' +
-        '</span>'
+        '</button>'
       );
     }).join('');
 
@@ -6339,6 +6452,26 @@
         wonHudHtml +
       '</div>'
     );
+
+    if (showingPrevRound) {
+      var nextArrow = getRoundDirectionArrow(game, ri);
+      var nextLeadName = game.players[leadIdx] || '';
+      var nextDealerName = game.players[dealerIdx] || '';
+      html.push(
+        '<div class="next-lead-card">' +
+          '<div class="next-lead-top">' +
+            '<span class="next-lead-eyebrow">Up Next · R' + (ri + 1) + ' (' + (nextArrow ? nextArrow + ' ' : '') + cards + ' cards)</span>' +
+            '<span class="pill pill-blue">Waiting for bids</span>' +
+          '</div>' +
+          '<div class="next-lead-main">' +
+            '<span class="next-lead-name">' + escapeHtml(nextLeadName) + '</span>' +
+            '<span class="role-badge role-leads">Leads</span>' +
+          '</div>' +
+          '<div class="next-lead-sub">Dealer: ' + escapeHtml(nextDealerName) + '</div>' +
+        '</div>' +
+        '<div class="live-section-label">Last round · R' + (displayRi + 1) + ' (' + displayR.cards + ' cards)</div>'
+      );
+    }
 
     displayOrder.forEach(function (pIdx, pos) {
       var name = game.players[pIdx];
@@ -7169,6 +7302,7 @@
       flushAutoSave(true);
       state.view = 'home';
       state.standingsExpanded = false;
+      state.chartSelectedPlayer = null;
       state.roundPickerOpen = false;
       state.dealerPickerOpen = false;
       saveSessionLocal();
@@ -7436,6 +7570,10 @@
       pollLiveUpdates(true);
     } else if (action === 'toggle-standings') {
       toggleStandingsAnimated();
+    } else if (action === 'toggle-chart-player') {
+      var cp = Number(target.getAttribute('data-p'));
+      state.chartSelectedPlayer = (state.chartSelectedPlayer === cp) ? null : cp;
+      render();
     } else if (action === 'set-phase') {
       var nextPhase = target.getAttribute('data-phase');
       if (nextPhase === 'won') {

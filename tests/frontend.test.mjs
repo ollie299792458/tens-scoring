@@ -998,18 +998,25 @@ test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only sco
   await h.flushMicrotasks();
   assert.equal(h.app.state.currentRoundIndex, 1);
 
-  // Before R2 bids are made, Live view displays R1 results and highlights the leader's total in a soft-blue pill
+  // Before R2 bids are made, Live view displays a Next Round Lead highlight card above R1 results and highlights the leader's total in a soft-blue pill
   assert.match(h.html, /\.score-leader\s*\{[^}]*background:\s*var\(--blue-bg\)[^}]*border-radius:\s*999px/);
   assert.match(h.root.innerHTML, /Waiting for R2 bids/);
   assert.match(h.root.innerHTML, /Last round: R1/);
+  const nextLeadPos = h.root.innerHTML.indexOf('class="next-lead-card"');
+  const firstLiveCardPos = h.root.innerHTML.indexOf('class="live-player-card');
+  assert.ok(nextLeadPos > -1 && firstLiveCardPos > nextLeadPos);
+  assert.match(h.root.innerHTML, /<div class="next-lead-card">[\s\S]*?Up Next · R2[\s\S]*?class="next-lead-name">Bob<\/span>[\s\S]*?class="role-badge role-leads">Leads<\/span>[\s\S]*?Dealer: Alice/);
+  assert.match(h.root.innerHTML, /class="live-section-label">Last round · R1 \(10 cards\)<\/div>/);
   assert.match(h.root.innerHTML, /class="live-card-total score-leader">→ 14</);
-  assert.match(h.root.innerHTML, /class="standing-score score-leader">14</);
+  assert.match(h.root.innerHTML, /class="standing-score">14</);
+  assert.doesNotMatch(h.root.innerHTML, /class="standing-score score-leader"/);
 
-  // Once a bid is entered in R2, Live view switches from R1 results to R2's bids
+  // Once a bid is entered in R2, Live view hides the Next Round Lead card and switches from R1 results to R2's bids
   const r2BidStarted = JSON.parse(JSON.stringify(afterR1));
   r2BidStarted.rounds[1].bids = [1, null, null, null, null];
   h.app.state.currentGame = r2BidStarted;
   h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /class="next-lead-card"/);
   assert.doesNotMatch(h.root.innerHTML, /Last round: R1/);
   assert.match(h.root.innerHTML, /Called 1\/9/);
   h.app.state.currentGame = afterR1;
@@ -1172,4 +1179,55 @@ test('FE-43: formatDuration, Scorecard/Complete timing summary & Live view round
   h.app.tickStageTimers();
   h.windowObj.document.querySelectorAll = prevQsa;
   assert.equal(fakeNode.textContent, '⏱ Play 1m 2s');
+});
+
+test('FE-44: score chart player selection & unified standings card styling', () => {
+  const h = createFrontendHarness();
+
+  // Unified single-card standings CSS: card border/bg on .standings-wrap, borderless transparent toggle button, no pill chrome on .standing-item
+  const wrapCss = h.html.match(/\.standings-wrap\s*\{[^}]*\}/);
+  assert.ok(wrapCss);
+  assert.match(wrapCss[0], /background:\s*var\(--surface\)/);
+  assert.match(wrapCss[0], /border:\s*1\.5px solid var\(--border\)/);
+  const toggleCss = h.html.match(/\.standings-toggle-btn\s*\{[^}]*\}/);
+  assert.ok(toggleCss);
+  assert.match(toggleCss[0], /border:\s*none/);
+  assert.match(toggleCss[0], /background:\s*transparent/);
+  const itemCss = h.html.match(/\.standing-item\s*\{[^}]*\}/);
+  assert.ok(itemCss);
+  assert.doesNotMatch(itemCss[0], /background:/);
+  assert.doesNotMatch(itemCss[0], /border:/);
+  assert.doesNotMatch(itemCss[0], /border-radius:/);
+
+  // Score chart legend selection highlights selected player line on top and dims others
+  const db = h.app.createSeedDatabase();
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
+  h.app.state.currentGame = g;
+  h.app.state.loading = false;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'scorecard';
+  h.app.render();
+
+  assert.equal((h.root.innerHTML.match(/data-action="toggle-chart-player"/g) || []).length, 5);
+  assert.doesNotMatch(h.root.innerHTML, /class="legend-item is-selected"/);
+  assert.doesNotMatch(h.root.innerHTML, /opacity="0\.18"/);
+
+  // Select player 2 (Carol)
+  h.click('toggle-chart-player', { 'data-p': 2 });
+  assert.equal(h.app.state.chartSelectedPlayer, 2);
+  assert.match(h.root.innerHTML, /class="legend-item is-selected" data-action="toggle-chart-player" data-p="2" aria-pressed="true"/);
+  assert.equal((h.root.innerHTML.match(/class="legend-item is-dimmed"/g) || []).length, 4);
+  assert.equal((h.root.innerHTML.match(/opacity="0\.18"/g) || []).length >= 4, true);
+  assert.match(h.root.innerHTML, /stroke-width="3\.4" opacity="1"/);
+
+  // Selected path appears AFTER dimmed paths (rendered on top in SVG z-order)
+  const lastDimmedIdx = h.root.innerHTML.lastIndexOf('stroke-width="1.6" opacity="0.18"');
+  const selectedPathIdx = h.root.innerHTML.indexOf('stroke-width="3.4" opacity="1"');
+  assert.ok(lastDimmedIdx > -1 && selectedPathIdx > lastDimmedIdx);
+
+  // Clicking the selected player again deselects
+  h.click('toggle-chart-player', { 'data-p': 2 });
+  assert.equal(h.app.state.chartSelectedPlayer, null);
+  assert.doesNotMatch(h.root.innerHTML, /is-selected/);
+  assert.doesNotMatch(h.root.innerHTML, /opacity="0\.18"/);
 });

@@ -296,7 +296,7 @@ test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemptio
   const impossible = h.app.computeCallToWinRange(tiedGame, 18, 4, [5, null, null, null, null], [200, 100, 50, 20, 0]);
   assert.equal(impossible.minBid, null);
   assert.equal(impossible.maxBid, null);
-  assert.equal(impossible.label, 'To win: >10');
+  assert.equal(impossible.label, 'To win: 10+');
 });
 
 // ---------------------------------------------------------------------------
@@ -998,8 +998,8 @@ test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only sco
   await h.flushMicrotasks();
   assert.equal(h.app.state.currentRoundIndex, 1);
 
-  // Before R2 bids are made, Live view displays a Next Round Lead highlight card above R1 results and highlights the leader's total in a soft-blue pill
-  assert.match(h.html, /\.score-leader\s*\{[^}]*background:\s*var\(--blue-bg\)[^}]*border-radius:\s*999px/);
+  // Before R2 bids are made, Live view displays a Next Round Lead highlight card above R1 results and highlights only the leader's number in a soft-gold pill
+  assert.match(h.html, /\.score-leader\s*\{[^}]*background:\s*#fef7dc[^}]*border-radius:\s*999px/);
   assert.match(h.root.innerHTML, /Waiting for R2 bids/);
   assert.match(h.root.innerHTML, /Last round: R1/);
   const nextLeadPos = h.root.innerHTML.indexOf('class="next-lead-card"');
@@ -1007,7 +1007,7 @@ test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only sco
   assert.ok(nextLeadPos > -1 && firstLiveCardPos > nextLeadPos);
   assert.match(h.root.innerHTML, /<div class="next-lead-card">[\s\S]*?Up Next · R2[\s\S]*?class="next-lead-name">Bob<\/span>[\s\S]*?class="role-badge role-leads">Leads<\/span>[\s\S]*?Dealer: Alice/);
   assert.match(h.root.innerHTML, /class="live-section-label">Last round · R1 \(10 cards\)<\/div>/);
-  assert.match(h.root.innerHTML, /class="live-card-total score-leader">→ 14</);
+  assert.match(h.root.innerHTML, /class="live-card-total">→ <span class="score-leader">14<\/span><\/span>/);
   assert.match(h.root.innerHTML, /class="standing-score">14</);
   assert.doesNotMatch(h.root.innerHTML, /class="standing-score score-leader"/);
 
@@ -1022,6 +1022,39 @@ test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only sco
   h.app.state.currentGame = afterR1;
   h.app.render();
 
+  // End-of-play / review liveTricks marks players who called k > 0 and got 0 (unreachable) as red is-miss
+  const allTricksDone = JSON.parse(JSON.stringify(afterR1));
+  allTricksDone.rounds[1].bids = [3, 0, 2, 1, 2];
+  allTricksDone.liveTricks = { roundIndex: 1, counts: [0, 0, 5, 2, 2], lastTrickPlayer: 2 };
+  h.app.state.currentGame = allTricksDone;
+  h.app.render();
+  assert.match(h.root.innerHTML, /class="live-player-card is-miss"[\s\S]*?Alice[\s\S]*?class="ou-pill over">Called 3<\/span>/);
+
+  // Last 5 rounds show "To win" only for the next round's lead on the preview card (not other players), and for trailing players during bidding
+  const lateGame = JSON.parse(JSON.stringify(afterR1));
+  const lastRi = lateGame.totalRounds - 1;
+  lateGame.nextRoundIndex = lastRi;
+  lateGame.rounds[lastRi - 1].isComplete = true;
+  lateGame.rounds[lastRi].bids = lateGame.players.map(() => null);
+  lateGame.rounds[lastRi].wons = lateGame.players.map(() => null);
+  lateGame.rounds[lastRi].isComplete = false;
+  // In R1 (only scored round), Carol (idx 2) trails with 0 vs leaders at 14
+  lateGame.rounds[lastRi].leadIndex = 2;
+  h.app.state.currentGame = lateGame;
+  h.app.state.currentRoundIndex = lastRi;
+  h.app.render();
+  assert.match(h.root.innerHTML, /class="next-lead-card"[\s\S]*?to-win-badge/);
+  assert.equal((h.root.innerHTML.match(/to-win-badge/g) || []).length, 1);
+  assert.doesNotMatch(h.root.innerHTML, /next-lead-towin/);
+  lateGame.rounds[lastRi].bids = [1, null, null, null, null];
+  h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /class="next-lead-card"/);
+  assert.match(h.root.innerHTML, /class="live-card-mid"><span class="to-win-badge/);
+
+  h.app.state.currentGame = afterR1;
+  h.app.state.currentRoundIndex = 1;
+  h.app.render();
+
   // Browsing an older round preserves currentRoundIndex when live data advances
   h.app.state.currentRoundIndex = 0;
   const afterR2 = JSON.parse(JSON.stringify(afterR1));
@@ -1034,13 +1067,13 @@ test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only sco
   await h.flushMicrotasks();
   assert.equal(h.app.state.currentRoundIndex, 0);
 
-  // When game completes during poll, auto-switches to Scorecard
+  // When game completes during poll, auto-switches to Game Over ('complete') screen
   const doneGame = JSON.parse(JSON.stringify(afterR2));
   doneGame.inProgress = false;
   h.app.Api.call = () => Promise.resolve(doneGame);
   h.app.pollLiveUpdates(false);
   await h.flushMicrotasks();
-  assert.equal(h.app.state.gameSubView, 'scorecard');
+  assert.equal(h.app.state.view, 'complete');
 
   // Does NOT poll while user is editing an editable game
   const editable = JSON.parse(JSON.stringify(afterR1));
@@ -1230,4 +1263,51 @@ test('FE-44: score chart player selection & unified standings card styling', () 
   assert.equal(h.app.state.chartSelectedPlayer, null);
   assert.doesNotMatch(h.root.innerHTML, /is-selected/);
   assert.doesNotMatch(h.root.innerHTML, /opacity="0\.18"/);
+
+  // Scoreboard Player Stats renders as a vertical list (flex column)
+  assert.match(h.html, /\.stat-grid\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/);
+});
+
+test('FE-45: final round review skips auto-save so Finish Game shows Game Over screen', async () => {
+  const h = createFrontendHarness();
+  const db = h.app.createSeedDatabase();
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
+  g.inProgress = true;
+  g.canEdit = true;
+  g.lockReason = null;
+  const lastRi = g.totalRounds - 1;
+  g.rounds[lastRi].bids = [2, 2, 2, 2, 2];
+  g.rounds[lastRi].wons = [null, null, null, null, null];
+  g.rounds[lastRi].isComplete = false;
+  g.nextRoundIndex = lastRi;
+
+  let saveCalls = 0;
+  h.app.Api.call = (method) => {
+    if (method === 'saveRound') {
+      saveCalls += 1;
+      const done = JSON.parse(JSON.stringify(g));
+      done.rounds[lastRi].wons = [2, 2, 2, 2, 2];
+      done.rounds[lastRi].isComplete = true;
+      done.completedRounds = done.totalRounds;
+      done.inProgress = false;
+      return Promise.resolve({ ok: true, game: done });
+    }
+    return Promise.resolve({});
+  };
+
+  h.app.state.currentGame = g;
+  h.app.state.loading = false;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'round';
+  h.app.selectRound(lastRi, 'won', true);
+  h.app.state.draftWons = [2, 2, 2, 2, 2];
+  h.app.scheduleAutoSave();
+  assert.equal(h.app.state.pendingAutoSave, null);
+  assert.equal(saveCalls, 0);
+
+  // Clicking Finish Game saves and transitions straight to complete view
+  h.click('save-round');
+  assert.equal(h.app.state.view, 'complete');
+  await h.flushMicrotasks();
+  assert.equal(saveCalls, 1);
 });

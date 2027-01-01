@@ -3,8 +3,9 @@
  *
  * Normalized 3-sheet schema (append-only, oldest -> newest):
  *   - Summary : Player Career Leaderboard (B4:J16) above formula-driven Game Log (B19:S...)
- *   - Games   : game_id | date | scoring_system | format | player_count | rounds | notes | created_by
+ *   - Games   : game_id | date | scoring_system | format | player_count | rounds | notes | created_by | live_tricks
  *   - Scores  : game_id | round_index | cards | player | bid | won | lead | score
+ *   - Timings : game_id | event_type | round_index | cards | timestamp
  *
  * Deploy as a Web App:
  *   Execute as: Me
@@ -14,6 +15,8 @@
 var SUMMARY_SHEET_NAME = 'Summary';
 var GAMES_SHEET_NAME = 'Games';
 var SCORES_SHEET_NAME = 'Scores';
+var TIMINGS_SHEET_NAME = 'Timings';
+var FAVICON_URL = 'https://raw.githubusercontent.com/ollie299792458/tens-scoring/main/assets/favicon.png';
 
 var MIN_PLAYERS = 2;
 var MAX_PLAYERS = 52;
@@ -315,6 +318,34 @@ function ensureGamesCreatedByHeader_(gamesSheet) {
   }
 }
 
+function ensureGamesLiveTricksHeader_(gamesSheet) {
+  var i1 = gamesSheet.getRange(1, 9);
+  var cur = String(i1.getValue() || '').trim();
+  if (!cur) {
+    i1.setValue('live_tricks');
+    i1.setBackground(COLOR_HEADER_BG);
+    i1.setFontColor(COLOR_HEADER_FG);
+    i1.setFontWeight('bold');
+  }
+}
+
+function parseLiveTricks_(raw) {
+  if (!raw) return null;
+  try {
+    var obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!obj || typeof obj !== 'object') return null;
+    var rIdx = Number(obj.r);
+    if (!isFinite(rIdx) || rIdx < 0 || !Array.isArray(obj.c)) return null;
+    var counts = obj.c.map(function (n) { return Math.max(0, Math.floor(Number(n) || 0)); });
+    var last = (obj.last !== null && obj.last !== undefined && obj.last !== '' && isFinite(Number(obj.last)))
+      ? Math.floor(Number(obj.last))
+      : null;
+    return { roundIndex: Math.floor(rIdx), counts: counts, lastTrickPlayer: last };
+  } catch (e) {
+    return null;
+  }
+}
+
 function computeGameAccess_(inProgress, createdBy, currentUserEmail) {
   var owner = String(createdBy || '').trim().toLowerCase();
   var viewer = String(currentUserEmail || '').trim().toLowerCase();
@@ -383,12 +414,16 @@ function validatePlayers_(rawPlayers) {
 // ---------------------------------------------------------------------------
 
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
+  var out = HtmlService.createHtmlOutputFromFile('Index')
     .setTitle('Tens — Contract Whist')
     .addMetaTag(
       'viewport',
       'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
     );
+  try {
+    out.setFaviconUrl(FAVICON_URL);
+  } catch (e) {}
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,7 +507,8 @@ function readGamesAndScores_(ss) {
   var gamesMetaById = {};
 
   if (gamesLastRow >= 2) {
-    var gVals = sheets.gamesSheet.getRange(2, 1, gamesLastRow - 1, 8).getValues();
+    var gNumCols = Math.min(9, Math.max(8, sheets.gamesSheet.getLastColumn()));
+    var gVals = sheets.gamesSheet.getRange(2, 1, gamesLastRow - 1, gNumCols).getValues();
     for (var i = 0; i < gVals.length; i++) {
       var row = gVals[i];
       var gameId = normalizeGameId_(row[0]);
@@ -489,7 +525,8 @@ function readGamesAndScores_(ss) {
         playerCount: toSafeNumber_(row[4], 0),
         roundsCount: toSafeNumber_(row[5], 0),
         notes: splitNotesText_(row[6]),
-        createdBy: String(row[7] || '').trim().toLowerCase()
+        createdBy: String(row[7] || '').trim().toLowerCase(),
+        liveTricks: parseLiveTricks_(row[8])
       };
       gamesMeta.push(meta);
       gamesMetaById[gameId] = meta;
@@ -542,7 +579,167 @@ function readGamesAndScores_(ss) {
   };
 }
 
-function buildGameObject_(meta, scoreRows, currentUserEmail) {
+function buildGameTimings(timingRows) {
+  var rows = Array.isArray(timingRows) ? timingRows : [];
+  var startedAt = null;
+  var finishedAt = null;
+  var latestMs = null;
+  var roundMap = {};
+
+  function parseMs(iso) {
+    if (!iso) return null;
+    var ms = Date.parse(String(iso));
+    return isFinite(ms) ? ms : null;
+  }
+
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (!row) continue;
+    var type = String(row.eventType || '').trim();
+    var ts = row.timestamp ? String(row.timestamp).trim() : '';
+    var ms = parseMs(ts);
+    if (!type || !ts || ms === null) continue;
+    if (latestMs === null || ms > latestMs) latestMs = ms;
+
+    if (type === 'game_started') {
+      if (startedAt === null || ms < parseMs(startedAt)) {
+        startedAt = ts;
+      }
+    } else if (type === 'game_finished') {
+      if (finishedAt === null || ms < parseMs(finishedAt)) {
+        finishedAt = ts;
+      }
+    } else if (type === 'bids_saved' || type === 'round_saved') {
+      var rNum = Number(row.roundIndex);
+      if (!isFinite(rNum) || rNum < 1) continue;
+      var ri0 = Math.floor(rNum) - 1;
+      if (!roundMap[ri0]) {
+        roundMap[ri0] = {
+          bidsSavedAt: null,
+          roundSavedAt: null,
+          bidDurationMs: null,
+          playDurationMs: null,
+          totalDurationMs: null
+        };
+      }
+      if (type === 'bids_saved') {
+        if (roundMap[ri0].bidsSavedAt === null || ms < parseMs(roundMap[ri0].bidsSavedAt)) {
+          roundMap[ri0].bidsSavedAt = ts;
+        }
+      } else {
+        if (roundMap[ri0].roundSavedAt === null || ms < parseMs(roundMap[ri0].roundSavedAt)) {
+          roundMap[ri0].roundSavedAt = ts;
+        }
+      }
+    }
+  }
+
+  var startedMs = parseMs(startedAt);
+  var finishedMs = parseMs(finishedAt);
+  var roundIndices = Object.keys(roundMap).map(function (k) { return Number(k); }).sort(function (a, b) { return a - b; });
+  var totalSum = 0;
+  var totalCount = 0;
+
+  for (var j = 0; j < roundIndices.length; j++) {
+    var idx = roundIndices[j];
+    var entry = roundMap[idx];
+    var prevEntry = idx > 0 ? roundMap[idx - 1] : null;
+    var roundStartMs = idx === 0
+      ? startedMs
+      : (prevEntry && prevEntry.roundSavedAt ? parseMs(prevEntry.roundSavedAt) : null);
+    var bidsMs = parseMs(entry.bidsSavedAt);
+    var savedMs = parseMs(entry.roundSavedAt);
+
+    if (roundStartMs !== null && bidsMs !== null && bidsMs >= roundStartMs) {
+      entry.bidDurationMs = bidsMs - roundStartMs;
+    }
+    if (bidsMs !== null && savedMs !== null && savedMs >= bidsMs) {
+      entry.playDurationMs = savedMs - bidsMs;
+    }
+    if (roundStartMs !== null && savedMs !== null && savedMs >= roundStartMs) {
+      entry.totalDurationMs = savedMs - roundStartMs;
+      totalSum += entry.totalDurationMs;
+      totalCount += 1;
+    }
+  }
+
+  var durationMs = null;
+  if (startedMs !== null && finishedMs !== null && finishedMs >= startedMs) {
+    durationMs = finishedMs - startedMs;
+  } else if (startedMs !== null && latestMs !== null && latestMs >= startedMs) {
+    durationMs = latestMs - startedMs;
+  }
+
+  return {
+    startedAt: startedAt,
+    finishedAt: finishedAt,
+    durationMs: durationMs,
+    avgRoundMs: totalCount > 0 ? Math.round(totalSum / totalCount) : null,
+    rounds: roundMap,
+    hasTimings: Boolean(startedAt || finishedAt || roundIndices.length > 0)
+  };
+}
+
+function ensureTimingsSheet_(ss) {
+  var sheet = ss.getSheetByName(TIMINGS_SHEET_NAME);
+  if (sheet) return sheet;
+  sheet = ss.insertSheet(TIMINGS_SHEET_NAME);
+  sheet.getRange(1, 1, 1, 5)
+    .setValues([['game_id', 'event_type', 'round_index', 'cards', 'timestamp']])
+    .setBackground(COLOR_HEADER_BG)
+    .setFontColor(COLOR_HEADER_FG)
+    .setFontWeight('bold');
+  return sheet;
+}
+
+function readTimingsByGame_(ss) {
+  var sheet = ss.getSheetByName(TIMINGS_SHEET_NAME);
+  var byGame = {};
+  if (!sheet) return { sheet: null, byGame: byGame };
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return { sheet: sheet, byGame: byGame };
+  var vals = sheet.getRange(2, 1, lastRow - 1, 5).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    var gid = normalizeGameId_(r[0]);
+    if (!gid) continue;
+    if (!byGame[gid]) byGame[gid] = [];
+    byGame[gid].push({
+      rowNumber: i + 2,
+      gameId: gid,
+      eventType: String(r[1] || '').trim(),
+      roundIndex: r[2] === '' || r[2] === null || r[2] === undefined ? '' : Number(r[2]),
+      cards: r[3] === '' || r[3] === null || r[3] === undefined ? '' : Number(r[3]),
+      timestamp: r[4] instanceof Date ? r[4].toISOString() : String(r[4] || '').trim()
+    });
+  }
+  return { sheet: sheet, byGame: byGame };
+}
+
+function hasTimingEvent_(rows, eventType, roundIndex1) {
+  var list = Array.isArray(rows) ? rows : [];
+  var targetRound = (roundIndex1 === '' || roundIndex1 === null || roundIndex1 === undefined) ? '' : Number(roundIndex1);
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (String(r.eventType || '').trim() !== eventType) continue;
+    var rRound = (r.roundIndex === '' || r.roundIndex === null || r.roundIndex === undefined) ? '' : Number(r.roundIndex);
+    if (rRound === targetRound) return true;
+  }
+  return false;
+}
+
+function appendTimingEvent_(ss, gameId, eventType, roundIndex1, cards, isoTimestamp) {
+  var sheet = ensureTimingsSheet_(ss);
+  var rowNum = sheet.getLastRow() + 1;
+  var rIdxVal = (roundIndex1 === '' || roundIndex1 === null || roundIndex1 === undefined) ? '' : Number(roundIndex1);
+  var cardsVal = (cards === '' || cards === null || cards === undefined) ? '' : Number(cards);
+  var ts = isoTimestamp ? String(isoTimestamp) : new Date().toISOString();
+  sheet.getRange(rowNum, 1).setNumberFormat('@');
+  sheet.getRange(rowNum, 5).setNumberFormat('@');
+  sheet.getRange(rowNum, 1, 1, 5).setValues([[String(gameId), String(eventType), rIdxVal, cardsVal, ts]]);
+}
+
+function buildGameObject_(meta, scoreRows, currentUserEmail, timingRows) {
   var rows = scoreRows || [];
   var roundBuckets = {};
   var roundOrder = [];
@@ -719,7 +916,9 @@ function buildGameObject_(meta, scoreRows, currentUserEmail) {
     inProgress: inProgress,
     createdBy: createdBy,
     canEdit: access.canEdit,
-    lockReason: access.lockReason
+    lockReason: access.lockReason,
+    liveTricks: (inProgress && meta.liveTricks) ? meta.liveTricks : null,
+    timings: buildGameTimings(timingRows || [])
   };
 }
 
@@ -1000,7 +1199,8 @@ function getGame(gameIdOrTab) {
   if (!meta) {
     throw new Error('Game not found: ' + gameId);
   }
-  return buildGameObject_(meta, data.scoresByGame[gameId] || [], getCurrentUserEmail_());
+  var timings = readTimingsByGame_(ss);
+  return buildGameObject_(meta, data.scoresByGame[gameId] || [], getCurrentUserEmail_(), timings.byGame[gameId] || []);
 }
 
 function getAppData() {
@@ -1254,6 +1454,7 @@ function createGame(payload) {
     var gameId = buildUniqueGameId(dateParts.iso, existingIds);
 
     insertGameRecords_(ss, gameId, dateParts, scoringSystem, formatSpec, players, firstLeadIndex, [], [], getCurrentUserEmail_());
+    appendTimingEvent_(ss, gameId, 'game_started', '', '', new Date().toISOString());
     SpreadsheetApp.flush();
 
     return {
@@ -1381,11 +1582,80 @@ function saveRound(payload) {
       }
     }
 
+    var allBidsNow = values.length > 0;
+    var allWonsNow = values.length > 0;
+    for (var ti = 0; ti < values.length; ti++) {
+      if (values[ti][0] === '') allBidsNow = false;
+      if (values[ti][1] === '') allWonsNow = false;
+    }
+
+    var nowIso = new Date().toISOString();
+    var existingTimings = readTimingsByGame_(ss).byGame[gameId] || [];
+    var roundCards = matching[0].cards;
+    if (allBidsNow && !hasTimingEvent_(existingTimings, 'bids_saved', targetRoundNum)) {
+      appendTimingEvent_(ss, gameId, 'bids_saved', targetRoundNum, roundCards, nowIso);
+      existingTimings.push({ eventType: 'bids_saved', roundIndex: targetRoundNum, cards: roundCards, timestamp: nowIso });
+    }
+    if (allBidsNow && allWonsNow && !hasTimingEvent_(existingTimings, 'round_saved', targetRoundNum)) {
+      appendTimingEvent_(ss, gameId, 'round_saved', targetRoundNum, roundCards, nowIso);
+      existingTimings.push({ eventType: 'round_saved', roundIndex: targetRoundNum, cards: roundCards, timestamp: nowIso });
+    }
+    if (allBidsNow && allWonsNow && data.gamesSheet.getLastColumn() >= 9) {
+      data.gamesSheet.getRange(meta.rowNumber, 9).setValue('');
+    }
+
     SpreadsheetApp.flush();
+    var updatedGame = getGame(gameId);
+    if (!updatedGame.inProgress && !hasTimingEvent_(existingTimings, 'game_finished', '')) {
+      appendTimingEvent_(ss, gameId, 'game_finished', '', '', nowIso);
+      SpreadsheetApp.flush();
+      updatedGame = getGame(gameId);
+    }
     return {
       ok: true,
-      game: getGame(gameId)
+      game: updatedGame
     };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function saveLiveTricks(payload) {
+  var lock = LockService.getDocumentLock();
+  lock.waitLock(15000);
+  try {
+    var gameId = normalizeGameId_(payload && (payload.gameId || payload.tabName));
+    if (!gameId) {
+      throw new Error('Missing gameId for saveLiveTricks.');
+    }
+    var roundIndex0 = Number(payload.roundIndex);
+    if (!isFinite(roundIndex0) || roundIndex0 < 0) {
+      throw new Error('Invalid roundIndex: ' + payload.roundIndex);
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = readGamesAndScores_(ss);
+    var meta = data.gamesMetaById[gameId];
+    if (!meta) {
+      throw new Error('Game not found: ' + gameId);
+    }
+    var currentUserEmail = getCurrentUserEmail_();
+    var game = buildGameObject_(meta, data.scoresByGame[gameId] || [], currentUserEmail);
+    assertCanEditGame_(game, meta, currentUserEmail);
+
+    var rawCounts = Array.isArray(payload.playCounts) ? payload.playCounts : [];
+    var counts = rawCounts.map(function (n) { return Math.max(0, Math.floor(Number(n) || 0)); });
+    var last = (payload.lastTrickPlayer !== null && payload.lastTrickPlayer !== undefined && payload.lastTrickPlayer !== '' && isFinite(Number(payload.lastTrickPlayer)))
+      ? Math.floor(Number(payload.lastTrickPlayer))
+      : null;
+    var allZero = counts.every(function (n) { return n === 0; });
+
+    ensureGamesLiveTricksHeader_(data.gamesSheet);
+    var cellVal = (allZero && last === null)
+      ? ''
+      : JSON.stringify({ r: Math.floor(roundIndex0), c: counts, last: last });
+    data.gamesSheet.getRange(meta.rowNumber, 9).setNumberFormat('@').setValue(cellVal);
+    SpreadsheetApp.flush();
+    return { ok: true };
   } finally {
     lock.releaseLock();
   }
@@ -1550,6 +1820,13 @@ function endGameEarly(payload) {
     data.gamesSheet.getRange(meta.rowNumber, 4).setNumberFormat('@').setValue(inferredFormat);
     data.gamesSheet.getRange(meta.rowNumber, 6).setValue(game.completedRounds);
     data.gamesSheet.getRange(meta.rowNumber, 7).setValue(updatedNotes.join('\n'));
+    if (data.gamesSheet.getLastColumn() >= 9) {
+      data.gamesSheet.getRange(meta.rowNumber, 9).setValue('');
+    }
+    var existingEndTimings = readTimingsByGame_(ss).byGame[gameId] || [];
+    if (!hasTimingEvent_(existingEndTimings, 'game_finished', '')) {
+      appendTimingEvent_(ss, gameId, 'game_finished', '', '', new Date().toISOString());
+    }
     SpreadsheetApp.flush();
 
     return {
@@ -1572,7 +1849,7 @@ function deleteGame(payload) {
     if (!gameId) {
       throw new Error('Missing gameId for deleteGame.');
     }
-    if (gameId === SUMMARY_SHEET_NAME || gameId === GAMES_SHEET_NAME || gameId === SCORES_SHEET_NAME) {
+    if (gameId === SUMMARY_SHEET_NAME || gameId === GAMES_SHEET_NAME || gameId === SCORES_SHEET_NAME || gameId === TIMINGS_SHEET_NAME) {
       throw new Error('Cannot delete system sheet: ' + gameId);
     }
 
@@ -1607,6 +1884,24 @@ function deleteGame(payload) {
       i += count;
     }
 
+    // Delete matching rows from Timings if the tab exists
+    var timingsData = readTimingsByGame_(ss);
+    if (timingsData.sheet && timingsData.byGame[gameId] && timingsData.byGame[gameId].length > 0) {
+      var tRowsToDelete = timingsData.byGame[gameId]
+        .map(function (r) { return r.rowNumber; })
+        .sort(function (a, b) { return b - a; });
+      var ti = 0;
+      while (ti < tRowsToDelete.length) {
+        var tHigh = tRowsToDelete[ti];
+        var tCount = 1;
+        while (ti + tCount < tRowsToDelete.length && tRowsToDelete[ti + tCount] === tHigh - tCount) {
+          tCount += 1;
+        }
+        timingsData.sheet.deleteRows(tHigh - tCount + 1, tCount);
+        ti += tCount;
+      }
+    }
+
     // Delete game row from Games (Summary is 100% formula-driven and updates automatically)
     data.gamesSheet.deleteRow(meta.rowNumber);
     SpreadsheetApp.flush();
@@ -1628,6 +1923,7 @@ if (typeof module !== 'undefined' && module.exports) {
     SUMMARY_SHEET_NAME: SUMMARY_SHEET_NAME,
     GAMES_SHEET_NAME: GAMES_SHEET_NAME,
     SCORES_SHEET_NAME: SCORES_SHEET_NAME,
+    TIMINGS_SHEET_NAME: TIMINGS_SHEET_NAME,
     MIN_PLAYERS: MIN_PLAYERS,
     MAX_PLAYERS: MAX_PLAYERS,
     DECK_SIZE: DECK_SIZE,
@@ -1642,6 +1938,7 @@ if (typeof module !== 'undefined' && module.exports) {
     inferFormatFromCards: inferFormatFromCards,
     computeRoundScore: computeRoundScore,
     computeWinner: computeWinner,
+    buildGameTimings: buildGameTimings,
     toNullableNumber_: toNullableNumber_,
     toSafeNumber_: toSafeNumber_,
     formatDateValue_: formatDateValue_,
@@ -1651,6 +1948,7 @@ if (typeof module !== 'undefined' && module.exports) {
     createGame: createGame,
     importGame: importGame,
     saveRound: saveRound,
+    saveLiveTricks: saveLiveTricks,
     updateFirstLead: updateFirstLead,
     updateFirstDealer: updateFirstDealer,
     addGameNote: addGameNote,

@@ -1,16 +1,31 @@
 # Tens (Contract Whist) — Mobile Scorekeeper
 
-A mobile-first **Google Apps Script Web App** backed directly by your normalized 3-sheet Tens Google Sheet (`Summary`, `Games`, `Scores`).
+<p align="center">
+  <img src="assets/favicon.png" width="72" alt="Tens icon" />
+</p>
+
+A mobile-first **Google Apps Script Web App** backed directly by your normalized Tens Google Sheet (`Summary`, `Games`, `Scores`, and auto-created `Timings`).
 
 No external hosting, servers, or Google Cloud OAuth setup required — it runs inside your Google Sheet and works cleanly on your phone.
 
+## Screenshots
+
+| Home | 1. Bid | 2. Play |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/home.png" width="240" alt="Home screen" /> | <img src="assets/screenshots/bid.png" width="240" alt="Bidding screen" /> | <img src="assets/screenshots/play.png" width="240" alt="Live trick tracking screen" /> |
+
+| 3. Review | Live Spectator View | Scorecard & Chart |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/review.png" width="240" alt="Round review screen" /> | <img src="assets/screenshots/live.png" width="240" alt="Read-only live spectator view" /> | <img src="assets/screenshots/scorecard.png" width="240" alt="Scorecard matrix and cumulative chart" /> |
+
 ## Features
 
-- **Normalized 3-sheet backend (`Summary`, `Games`, `Scores`)**:
-  - `Games` stores game metadata (`game_id | date | scoring_system | format | player_count | rounds | notes`) with newest games at Row 2.
+- **Normalized append-only Google Sheet backend (`Summary`, `Games`, `Scores`, `Timings`)**:
+  - `Games` stores game metadata (`game_id | date | scoring_system | format | player_count | rounds | notes | created_by | live_tricks`).
   - `Scores` stores one row per player per round (`game_id | round_index | cards | player | bid | won | lead | score`), using an open-ended `ARRAYFORMULA` in `Scores!H1` that automatically computes Quadratic and Linear scores.
-  - `Summary` reconciles Game Log (`B6:...`) and Career Leaderboard (`B..J`, including **Bid Accuracy %**) dynamically whenever games are created, imported, or deleted.
-  - Automatically adds brand-new guest players (including Unicode/CJK names like `明`) to `Summary` Game Log columns and the Career Leaderboard.
+  - `Timings` (auto-created on first game) logs per-round milestones (`game_started | bids_saved | round_saved | game_finished`) so elapsed time, average round time, and per-round durations appear in the Live view, Scorecard, and Game Complete screen.
+  - `Summary` is 100% formula-driven and updates automatically as games are created, completed, or deleted.
+  - Automatically extends `Summary` when brand-new guest players (including Unicode/CJK names like `明`) join a game.
   - Only ever writes to **Bid** (`E`) and **Won** (`F`) cells during play — never overwrites the `Scores!H` score formula.
 - **2 to 52 Players & Dynamic Round Scaling**:
   - Automatically caps max cards per round to `min(10, floor(52 / playerCount))`:
@@ -25,14 +40,14 @@ No external hosting, servers, or Google Cloud OAuth setup required — it runs i
     - 27–52P → 1 card (1 round, format `1`)
   - Choose direction (`M-1-M` or `1-M-1`), max cards stepper, and scoring system (`Quadratic` or `Linear`) right in New Game Setup.
 - **Fast, thumb-friendly phone UX**:
-  - Zero keyboard popups for score entry — big number-pad buttons (`0..cards`).
-  - Guided **1. Bidding → 2. Tricks Won** flow starting at `LEADS` and ending at `DEALER` (last bidder).
-  - Live **Dealer Hook** enforcement (disables the forbidden bid on rounds 2+; properly exempt on 1-card rounds).
-  - Bid-target highlight dot + 1-tap auto-fill for the last player's tricks won + instant score previews.
+  - Zero keyboard popups for score entry — uniform **40×40px** buttons across all three phases.
+  - Guided **1. Bid → 2. Play → 3. Review** flow starting at `LEADS` and ending at `DEALER`, with soft-green pre-selections, live **Over/Under** HUD, and trick-by-trick `+1`/`-1`/Undo tracking with a blue-to-green progress bar and last-trick highlight.
+  - **Live Read-Only Spectator View**: in-progress games created by another account open in a merged read-only Live view with mid-round trick counts (`Games!I`), previous-round results before the next bids are entered, blue leader highlights, and **12s background auto-refresh** (plus manual `Live ↻`).
+  - Inline equal-bid warning (dealer-only, exempt on 1-card rounds) with a soft override, plus **To win** call-range guidance across the final 5 rounds.
   - Career Leaderboard with **Bid Accuracy %** sorting alongside Wins, Win %, Avg Score, Best, and Games.
-  - Inline SVG cumulative score chart (12-color palette), scrollable round-by-round scorecard matrix, per-player accuracy stats, and game notes.
-  - Debounced background auto-save (~1.5s after your last tap) plus full `localStorage` draft & session persistence across refreshes (in-progress rounds, earlier-round edits, New Game setup, and Import review), with a `✓ Saved / Pending… / Saving… / Unsaved · Retry` indicator.
-  - Delete unfinished games (with confirmation) to cleanly remove rows from `Scores`, `Games`, and `Summary`; completed games are protected from deletion.
+  - Inline SVG cumulative score chart, **sorted Player Stats**, completed-only Round-by-Round Scorecard matrix with running cumulative totals (`→`), per-round durations, a **`?` cell explainer popover**, and game notes.
+  - Multi-account ownership locking (`created_by`), **End Game Early** (infers format from completed rounds), and delete unfinished games (with confirmation).
+  - Optimistic background round saves + debounced auto-save + `localStorage` draft & session persistence across refreshes.
   - **Import Paper Sheet (via Gemini Web App)**: zero-API-key workflow supporting 2–52 players, variable formats (`10-1-10`, `1-7-1`, etc.), and `Quadratic` / `Linear` scoring.
 
 ## Setup (5 Minutes)

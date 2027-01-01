@@ -22,7 +22,7 @@ function createFrontendHarness() {
 
   const instrumented = scriptMatch[1].replace(
     '// Boot\n  refreshAppData();',
-    'globalThis.__app = { state, Api, render, refreshAppData, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, getReviewLayoutMetrics, getReviewNumberWindow, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
+    'globalThis.__app = { state, Api, render, refreshAppData, pollLiveUpdates, formatDuration, getStageTimerSpec, tickStageTimers, openGame, startNewGameScreen, selectRound, submitNewGame, getTodayIso, getRoundDirectionArrow, formatRoundDropdownLabel, getReviewLayoutMetrics, getReviewNumberWindow, computePriorTotals, computeCallToWinRange, prefillWonsIfEmpty, syncPlayCountsFromWons, syncSinglePlayCountFromWon, parseImportedGameJson, analyzeImportedGame, createSeedDatabase, buildAppDataFromMockDb, saveRoundDraftLocal, loadRoundDraftLocal, saveNewGameDraftLocal, loadNewGameDraftLocal, saveImportDraftLocal, loadImportDraftLocal, saveSessionLocal, loadSessionLocal, scheduleAutoSave, flushAutoSave };'
   );
 
   let scrollCalls = [];
@@ -217,6 +217,9 @@ test('FE-10..FE-16: 1. Bid HUD, equal-bid soft warning/override, 1-card exemptio
   g28.rounds[0].bids = [null, null, null, null, null];
   g28.rounds[0].wons = [null, null, null, null, null];
   g28.rounds[0].scores = [0, 0, 0, 0, 0];
+  g28.inProgress = true;
+  g28.canEdit = true;
+  g28.lockReason = null;
   h.app.state.currentGame = g28;
   h.app.state.loading = false;
   h.app.state.view = 'game';
@@ -307,6 +310,9 @@ test('FE-17..FE-24: 2. Play trick cap, Undo, pretty 3. Review cards & bidirectio
   g.rounds[0].bids = [2, 2, 1, 2, 1];
   g.rounds[0].wons = [null, null, null, null, null];
   g.rounds[0].scores = [0, 0, 0, 0, 0];
+  g.inProgress = true;
+  g.canEdit = true;
+  g.lockReason = null;
   h.app.state.currentGame = g;
   h.app.state.loading = false;
   h.app.state.view = 'game';
@@ -632,6 +638,9 @@ test('FE-31..FE-35: New Game lead picker, direction arrow dropdown, calls line, 
   g28.rounds[0].bids = [null, null, null, null, null];
   g28.rounds[0].wons = [null, null, null, null, null];
   g28.rounds[0].scores = [0, 0, 0, 0, 0];
+  g28.inProgress = true;
+  g28.canEdit = true;
+  g28.lockReason = null;
   h.app.state.currentGame = g28;
   h.app.state.view = 'game';
   h.app.state.gameSubView = 'round';
@@ -728,6 +737,9 @@ test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, en
   wip.rounds[18].bids = [null, null, null, null, null];
   wip.rounds[18].wons = [null, null, null, null, null];
   wip.rounds[18].scores = [0, 0, 0, 0, 0];
+  wip.rounds[18].isComplete = false;
+  wip.rounds[18].allBidsPresent = false;
+  wip.rounds[18].allWonsPresent = false;
   wip.completedRounds = 18;
   wip.inProgress = true;
   wip.canEdit = true;
@@ -820,21 +832,41 @@ test('FE-36..FE-40: safe-area padding, stale date bump, auto-collapse scroll, en
   await h.flushMicrotasks();
   assert.equal(h.app.state.view, 'complete');
 
-  // FE-40: Read-only lock UI for completed & other-user games
+  // FE-40: Read-only live view for other-user in-progress games & read-only scorecard for completed games
   const lockedOther = JSON.parse(JSON.stringify(wip));
   lockedOther.createdBy = 'alice@example.com';
   lockedOther.canEdit = false;
   lockedOther.lockReason = 'other_user';
   h.app.Api.call = () => Promise.resolve(lockedOther);
   await h.app.openGame(lockedOther.tabName, 'round');
-  assert.equal(h.app.state.gameSubView, 'scorecard');
+  assert.equal(h.app.state.gameSubView, 'round');
   assert.match(h.root.innerHTML, /🔒 Scored by alice@example\.com — read-only/);
-  assert.doesNotMatch(h.root.innerHTML, /data-action="show-round"/);
+  assert.match(h.root.innerHTML, /class="live-player-card/);
+  assert.match(h.root.innerHTML, /data-action="live-refresh"/);
+  assert.match(h.root.innerHTML, /data-action="show-scorecard"[^>]*>Scorecard</);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="set-bid"/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="set-won"/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="play-add"/);
+  assert.doesNotMatch(h.root.innerHTML, /data-action="save-round"/);
+
+  // Toggling to Scorecard shows Live toggle, hides incomplete rounds, sorts Player Stats descending
+  h.click('show-scorecard');
+  assert.equal(h.app.state.gameSubView, 'scorecard');
+  assert.match(h.root.innerHTML, /data-action="show-round"[^>]*>Live</);
   assert.doesNotMatch(h.root.innerHTML, /End Game Early/);
   assert.doesNotMatch(h.root.innerHTML, /Delete Unfinished Game/);
   assert.doesNotMatch(h.root.innerHTML, /data-action="edit-round"/);
+  assert.doesNotMatch(h.root.innerHTML, />R19</);
+  const statTitles = [...h.root.innerHTML.matchAll(/class="stat-box-title">(\d+)\.\s*[^<]+·\s*(-?\d+)/g)];
+  assert.equal(statTitles.length, lockedOther.players.length);
+  for (let i = 1; i < statTitles.length; i++) {
+    assert.ok(Number(statTitles[i - 1][2]) >= Number(statTitles[i][2]));
+  }
+  h.click('show-round');
+  assert.equal(h.app.state.gameSubView, 'round');
+  assert.match(h.root.innerHTML, /class="live-player-card/);
 
-  // Completed game stays read-only without showing a lock banner
+  // Completed game stays read-only on Scorecard without showing a lock banner or Live toggle
   h.app.Api.call = () => Promise.resolve(finished);
   await h.app.openGame(finished.tabName, 'round');
   assert.equal(h.app.state.gameSubView, 'scorecard');
@@ -906,4 +938,238 @@ test('FE-41: save-round advances optimistically in background without clobbering
   await r2Failed;
   assert.equal(h.app.state.syncStatus, 'error');
   assert.match(h.root.innerHTML, /Unsaved · Retry/);
+});
+
+test('FE-42: blue-to-green progress bar, sorted Player Stats, completed-only scorecard & live background polling', async () => {
+  const h = createFrontendHarness();
+  assert.match(h.html, /\.play-progress-fill\s*\{[^}]*background:\s*#3b7ddd/);
+  assert.match(h.html, /\.play-progress-fill\.done\s*\{[^}]*background:\s*var\(--green-700\)/);
+
+  const db = h.app.createSeedDatabase();
+  const liveGame = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
+  liveGame.inProgress = true;
+  liveGame.canEdit = false;
+  liveGame.lockReason = 'other_user';
+  liveGame.createdBy = 'alice@example.com';
+  liveGame.nextRoundIndex = 0;
+  liveGame.rounds.forEach((r) => {
+    r.isComplete = false;
+    r.bids = liveGame.players.map(() => null);
+    r.wons = liveGame.players.map(() => null);
+    r.scores = liveGame.players.map(() => 0);
+  });
+  liveGame.totals = {
+    scores: liveGame.players.map(() => 0),
+    bids: liveGame.players.map(() => 0),
+    wons: liveGame.players.map(() => 0)
+  };
+
+  // 0 completed rounds scorecard message
+  h.app.Api.call = () => Promise.resolve(liveGame);
+  await h.app.openGame(liveGame.tabName, 'scorecard');
+  assert.match(h.root.innerHTML, /No completed rounds yet\./);
+
+  // Switch to Live view & test background polling auto-advances when following nextRoundIndex
+  h.click('show-round');
+  assert.equal(h.app.state.currentRoundIndex, 0);
+
+  // Mid-round liveTricks renders Tricks count, blue progress bar, play-count-box & last-trick highlight
+  const midRound = JSON.parse(JSON.stringify(liveGame));
+  midRound.rounds[0].bids = [2, 1, 2, 1, 2];
+  midRound.liveTricks = { roundIndex: 0, counts: [2, 0, 1, 1, 0], lastTrickPlayer: 2 };
+  h.app.state.currentGame = midRound;
+  h.app.render();
+  assert.match(h.root.innerHTML, /Tricks 4\/10/);
+  assert.match(h.root.innerHTML, /class="play-progress-fill" style="width:40%"/);
+  assert.equal((h.root.innerHTML.match(/class="play-count-box"/g) || []).length, 5);
+  assert.match(h.root.innerHTML, /class="live-player-card is-last-trick"/);
+  assert.match(h.root.innerHTML, /class="live-player-card is-made"/);
+  h.app.state.currentGame = liveGame;
+  h.app.render();
+  const afterR1 = JSON.parse(JSON.stringify(liveGame));
+  afterR1.rounds[0].bids = [2, 1, 2, 1, 2];
+  afterR1.rounds[0].wons = [2, 1, 0, 1, 2];
+  afterR1.rounds[0].scores = [14, 11, 0, 11, 14];
+  afterR1.rounds[0].isComplete = true;
+  afterR1.nextRoundIndex = 1;
+  afterR1.totals = { scores: [14, 11, 0, 11, 14], bids: [2, 1, 2, 1, 2], wons: [2, 1, 0, 1, 2] };
+  h.app.Api.call = () => Promise.resolve(afterR1);
+  h.app.pollLiveUpdates(false);
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.currentRoundIndex, 1);
+
+  // Before R2 bids are made, Live view displays R1 results and highlights the leader's total in a soft-blue pill
+  assert.match(h.html, /\.score-leader\s*\{[^}]*background:\s*var\(--blue-bg\)[^}]*border-radius:\s*999px/);
+  assert.match(h.root.innerHTML, /Waiting for R2 bids/);
+  assert.match(h.root.innerHTML, /Last round: R1/);
+  assert.match(h.root.innerHTML, /class="live-card-total score-leader">→ 14</);
+  assert.match(h.root.innerHTML, /class="standing-score score-leader">14</);
+
+  // Once a bid is entered in R2, Live view switches from R1 results to R2's bids
+  const r2BidStarted = JSON.parse(JSON.stringify(afterR1));
+  r2BidStarted.rounds[1].bids = [1, null, null, null, null];
+  h.app.state.currentGame = r2BidStarted;
+  h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /Last round: R1/);
+  assert.match(h.root.innerHTML, /Called 1\/9/);
+  h.app.state.currentGame = afterR1;
+  h.app.render();
+
+  // Browsing an older round preserves currentRoundIndex when live data advances
+  h.app.state.currentRoundIndex = 0;
+  const afterR2 = JSON.parse(JSON.stringify(afterR1));
+  afterR2.rounds[1].bids = [1, 2, 1, 2, 1];
+  afterR2.rounds[1].wons = [1, 2, 1, 2, 1];
+  afterR2.rounds[1].isComplete = true;
+  afterR2.nextRoundIndex = 2;
+  h.app.Api.call = () => Promise.resolve(afterR2);
+  h.app.pollLiveUpdates(false);
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.currentRoundIndex, 0);
+
+  // When game completes during poll, auto-switches to Scorecard
+  const doneGame = JSON.parse(JSON.stringify(afterR2));
+  doneGame.inProgress = false;
+  h.app.Api.call = () => Promise.resolve(doneGame);
+  h.app.pollLiveUpdates(false);
+  await h.flushMicrotasks();
+  assert.equal(h.app.state.gameSubView, 'scorecard');
+
+  // Does NOT poll while user is editing an editable game
+  const editable = JSON.parse(JSON.stringify(afterR1));
+  editable.canEdit = true;
+  editable.lockReason = null;
+  h.app.state.currentGame = editable;
+  h.app.state.gameSubView = 'round';
+  let pollCalls = 0;
+  h.app.Api.call = () => { pollCalls += 1; return Promise.resolve(editable); };
+  h.app.pollLiveUpdates(false);
+  await h.flushMicrotasks();
+  assert.equal(pollCalls, 0);
+});
+
+test('FE-43: formatDuration, Scorecard/Complete timing summary & Live view round timings', async () => {
+  const h = createFrontendHarness();
+  assert.equal(h.app.formatDuration(null), '');
+  assert.equal(h.app.formatDuration(-5), '');
+  assert.equal(h.app.formatDuration(45000), '45s');
+  assert.equal(h.app.formatDuration(120000), '2m');
+  assert.equal(h.app.formatDuration(151000), '2m 31s');
+  assert.equal(h.app.formatDuration(3660000), '1h 1m');
+  assert.equal(h.app.formatDuration(7200000), '2h');
+
+  const db = h.app.createSeedDatabase();
+  const g = JSON.parse(JSON.stringify(db.games.find((x) => x.gameId === '20260301')));
+
+  // Clean omission when timings is null/empty
+  g.timings = null;
+  h.app.state.currentGame = g;
+  h.app.state.loading = false;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'scorecard';
+  h.app.render();
+  assert.doesNotMatch(h.root.innerHTML, /class="timing-bar"/);
+
+  // Scorecard displays total + avg/round and per-round duration in matrix Rnd cell
+  g.timings = {
+    startedAt: '2026-03-01T19:00:00.000Z',
+    finishedAt: '2026-03-01T19:48:00.000Z',
+    durationMs: 48 * 60 * 1000,
+    avgRoundMs: 151000,
+    hasTimings: true,
+    rounds: {
+      0: { bidDurationMs: 45000, playDurationMs: 130000, totalDurationMs: 175000 }
+    }
+  };
+  h.app.render();
+  assert.match(h.root.innerHTML, /⏱ 48m total · avg 2m 31s\/round/);
+  assert.match(h.root.innerHTML, /R1<span class="cell-sub">10c · 2m 55s<\/span>/);
+  // Fixed consistent column widths on Scorecard matrix
+  assert.match(h.html, /table\.matrix\s*\{[^}]*table-layout:\s*fixed/);
+  assert.match(h.root.innerHTML, /<table class="matrix" style="min-width:356px"><colgroup><col style="width:76px"><col style="width:calc\(\(100% - 76px\) \/ 5\)">/);
+  // Cumulative running totals appear in each completed round cell (Alice: R1 14 -> 14, R2 +11 -> 25)
+  assert.match(h.root.innerHTML, /<strong>14<\/strong><span class="lead-dot" title="Leads"><\/span><span class="cell-cum">→ 14<\/span><span class="cell-sub">2\/2<\/span>/);
+  assert.match(h.root.innerHTML, /<strong>11<\/strong><span class="cell-cum">→ 25<\/span><span class="cell-sub">1\/1<\/span>/);
+  assert.doesNotMatch(h.root.innerHTML, /dealer-dot/);
+
+  // Scorecard cell explainer popover next to title
+  assert.match(h.root.innerHTML, /data-action="toggle-scorecard-help"[^>]*>\?</);
+  assert.doesNotMatch(h.root.innerHTML, /class="scorecard-help-popover"/);
+  h.click('toggle-scorecard-help');
+  assert.match(h.root.innerHTML, /class="scorecard-help-popover"/);
+  assert.match(h.root.innerHTML, /Round score/);
+  assert.match(h.root.innerHTML, /Cumulative total/);
+  assert.match(h.root.innerHTML, /Tricks called \/ won/);
+  assert.match(h.root.innerHTML, /Led the round/);
+  h.click('toggle-scorecard-help');
+  assert.doesNotMatch(h.root.innerHTML, /class="scorecard-help-popover"/);
+
+  // Complete view displays total duration
+  h.app.state.view = 'complete';
+  h.app.render();
+  assert.match(h.root.innerHTML, /⏱ 48m/);
+
+  // Unified single stage timer helper across Bid, Play, and Completed stages
+  const norm = (x) => JSON.parse(JSON.stringify(x));
+  const nowMs = Date.now();
+  const bidStartIso = new Date(nowMs - 45000).toISOString();
+  const bidsSavedIso = new Date(nowMs - 125000).toISOString();
+  g.timings = {
+    startedAt: bidStartIso,
+    finishedAt: null,
+    durationMs: null,
+    avgRoundMs: 151000,
+    hasTimings: true,
+    rounds: {
+      0: { bidsSavedAt: null, roundSavedAt: null, bidDurationMs: null, playDurationMs: null, totalDurationMs: null }
+    }
+  };
+  assert.equal(norm(h.app.getStageTimerSpec(g, 0)).label, 'Bid');
+  assert.ok(norm(h.app.getStageTimerSpec(g, 0)).startMs > 0);
+
+  // Main view (Bid, Play, Review) and Live read-only view show EXACTLY ONE identical stage timer
+  g.inProgress = true;
+  g.canEdit = true;
+  g.lockReason = null;
+  h.app.state.view = 'game';
+  h.app.state.gameSubView = 'round';
+  h.app.state.currentRoundIndex = 0;
+  for (const ph of ['bid', 'play', 'won']) {
+    h.app.state.phase = ph;
+    h.app.render();
+    assert.equal((h.root.innerHTML.match(/class="timing-pill"/g) || []).length, 1);
+    assert.match(h.root.innerHTML, /data-live-timer-label="Bid"/);
+  }
+  g.canEdit = false;
+  g.lockReason = 'other_user';
+  h.app.render();
+  assert.equal((h.root.innerHTML.match(/class="timing-pill"/g) || []).length, 1);
+  assert.match(h.root.innerHTML, /<span class="brand-sub">[^<]*· <span class="timing-pill" data-live-timer-start="\d+" data-live-timer-label="Bid">/);
+
+  // Once bids are saved, stage timer switches to live Play timer
+  g.timings.rounds[0].bidsSavedAt = bidsSavedIso;
+  assert.equal(norm(h.app.getStageTimerSpec(g, 0)).label, 'Play');
+  h.app.render();
+  assert.equal((h.root.innerHTML.match(/class="timing-pill"/g) || []).length, 1);
+  assert.match(h.root.innerHTML, /data-live-timer-label="Play"/);
+
+  // Completed round shows static Round total (no live ticking attribute)
+  g.timings.rounds[0].roundSavedAt = new Date(nowMs).toISOString();
+  g.timings.rounds[0].totalDurationMs = 175000;
+  assert.deepEqual(norm(h.app.getStageTimerSpec(g, 0)), { label: 'Round', startMs: null, staticMs: 175000 });
+  h.app.render();
+  assert.equal((h.root.innerHTML.match(/class="timing-pill"/g) || []).length, 1);
+  assert.match(h.root.innerHTML, /class="timing-pill">⏱ Round 2m 55s</);
+  assert.doesNotMatch(h.root.innerHTML, /data-live-timer-start=/);
+
+  // tickStageTimers updates DOM node textContent in place
+  const fakeNode = {
+    textContent: '',
+    getAttribute: (k) => (k === 'data-live-timer-start' ? String(Date.now() - 62000) : (k === 'data-live-timer-label' ? 'Play' : null))
+  };
+  const prevQsa = h.windowObj.document.querySelectorAll;
+  h.windowObj.document.querySelectorAll = (sel) => (sel === '[data-live-timer-start]' ? [fakeNode] : []);
+  h.app.tickStageTimers();
+  h.windowObj.document.querySelectorAll = prevQsa;
+  assert.equal(fakeNode.textContent, '⏱ Play 1m 2s');
 });

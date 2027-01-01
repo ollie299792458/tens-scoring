@@ -178,6 +178,9 @@ class MockSpreadsheet {
     this.sheets.push(s);
     return s;
   }
+  insertSheet(name) {
+    return this.getSheetByName(name) || this.addSheet(name);
+  }
 }
 
 const FULL_COL_H1 =
@@ -692,6 +695,140 @@ test('SS-25: multi-account created_by locking & completed-game immutability', ()
     assert.equal(impAsBob.canEdit, false);
     assert.equal(impAsBob.lockReason, 'other_user');
     assert.throws(() => backend.saveRound({ gameId: imp.gameId, roundIndex: 1, bids: [0, 0], wons: [0, 0] }), /locked by alice@example.com/i);
+  } finally {
+    if (prevSession === undefined) delete globalThis.Session;
+    else globalThis.Session = prevSession;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// SS-26: Dedicated Timings Tab & Lifecycle Milestones
+// ---------------------------------------------------------------------------
+
+test('SS-26: Timings tab auto-creates, logs milestones idempotently, calculates durations & cleans up on delete', () => {
+  const { ss } = createWorkbook();
+
+  // Legacy game with no Timings tab still loads cleanly with hasTimings: false
+  const legacyTimings = backend.buildGameTimings([]);
+  assert.equal(legacyTimings.hasTimings, false);
+  assert.equal(legacyTimings.durationMs, null);
+  assert.equal(legacyTimings.avgRoundMs, null);
+
+  // createGame auto-creates Timings tab & logs game_started
+  const created = backend.createGame({
+    dateStr: '2026-12-31',
+    players: ['Alice', 'Bob'],
+    format: '2-1-2',
+    scoringSystem: 'Quadratic'
+  });
+  const gid = created.gameId;
+  const timingsSheet = ss.getSheetByName('Timings');
+  assert.ok(timingsSheet, 'Timings sheet should be auto-created on createGame');
+  assert.deepEqual(timingsSheet.getRange(1, 1, 1, 5).getValues()[0], ['game_id', 'event_type', 'round_index', 'cards', 'timestamp']);
+  assert.equal(timingsSheet.getLastRow(), 2);
+  assert.equal(timingsSheet.getRange(2, 2).getValue(), 'game_started');
+  assert.equal(created.game.timings.hasTimings, true);
+  assert.ok(created.game.timings.startedAt);
+  assert.equal(created.game.timings.finishedAt, null);
+
+  // Saving bids logs bids_saved once (idempotent on re-save)
+  backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 0], wons: [null, null] });
+  assert.equal(timingsSheet.getLastRow(), 3);
+  assert.equal(timingsSheet.getRange(3, 2).getValue(), 'bids_saved');
+  assert.equal(timingsSheet.getRange(3, 3).getValue(), 1);
+  assert.equal(timingsSheet.getRange(3, 4).getValue(), 2);
+  backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 1], wons: [null, null] });
+  assert.equal(timingsSheet.getLastRow(), 3); // no duplicate bids_saved
+
+  // Saving wons logs round_saved once (idempotent on edit)
+  backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 1], wons: [1, 1] });
+  assert.equal(timingsSheet.getLastRow(), 4);
+  assert.equal(timingsSheet.getRange(4, 2).getValue(), 'round_saved');
+  backend.saveRound({ gameId: gid, roundIndex: 0, bids: [1, 1], wons: [0, 2] });
+  assert.equal(timingsSheet.getLastRow(), 4); // no duplicate round_saved
+
+  // Completing remaining rounds logs game_finished automatically
+  backend.saveRound({ gameId: gid, roundIndex: 1, bids: [0, 0], wons: [0, 1] });
+  const finalRes = backend.saveRound({ gameId: gid, roundIndex: 2, bids: [1, 1], wons: [1, 1] });
+  assert.equal(finalRes.game.inProgress, false);
+  assert.ok(finalRes.game.timings.finishedAt);
+  assert.ok(finalRes.game.timings.durationMs !== null);
+
+  // buildGameTimings calculates exact bid/play/total/avg durations
+  const calc = backend.buildGameTimings([
+    { eventType: 'game_started', roundIndex: '', cards: '', timestamp: '2026-12-31T20:00:00.000Z' },
+    { eventType: 'bids_saved', roundIndex: 1, cards: 2, timestamp: '2026-12-31T20:01:00.000Z' },
+    { eventType: 'round_saved', roundIndex: 1, cards: 2, timestamp: '2026-12-31T20:03:00.000Z' },
+    { eventType: 'bids_saved', roundIndex: 2, cards: 1, timestamp: '2026-12-31T20:03:30.000Z' },
+    { eventType: 'round_saved', roundIndex: 2, cards: 1, timestamp: '2026-12-31T20:05:00.000Z' },
+    { eventType: 'game_finished', roundIndex: '', cards: '', timestamp: '2026-12-31T20:05:00.000Z' }
+  ]);
+  assert.equal(calc.durationMs, 300000);
+  assert.equal(calc.rounds[0].bidDurationMs, 60000);
+  assert.equal(calc.rounds[0].playDurationMs, 120000);
+  assert.equal(calc.rounds[0].totalDurationMs, 180000);
+  assert.equal(calc.rounds[1].bidDurationMs, 30000);
+  assert.equal(calc.rounds[1].playDurationMs, 90000);
+  assert.equal(calc.rounds[1].totalDurationMs, 120000);
+  assert.equal(calc.avgRoundMs, 150000);
+
+  // endGameEarly logs game_finished on an unfinished game
+  const early = backend.createGame({ dateStr: '2026-12-31', players: ['Alice', 'Bob'], format: '2-1-2' });
+  backend.saveRound({ gameId: early.gameId, roundIndex: 0, bids: [1, 1], wons: [1, 1] });
+  const ended = backend.endGameEarly({ gameId: early.gameId });
+  assert.ok(ended.game.timings.finishedAt);
+
+  // deleteGame removes that game's Timings rows while preserving other games' rows
+  const delTarget = backend.createGame({ dateStr: '2026-12-31', players: ['Alice', 'Bob'], format: '2-1-2' });
+  backend.saveRound({ gameId: delTarget.gameId, roundIndex: 0, bids: [1, 0], wons: [null, null] });
+  const beforeDeleteRows = timingsSheet.getLastRow();
+  backend.deleteGame({ gameId: delTarget.gameId });
+  assert.equal(timingsSheet.getLastRow(), beforeDeleteRows - 2);
+  const remainingIds = timingsSheet.getRange(2, 1, timingsSheet.getLastRow() - 1, 1).getValues().map((r) => r[0]);
+  assert.ok(!remainingIds.includes(delTarget.gameId));
+  assert.ok(remainingIds.includes(gid));
+});
+
+// ---------------------------------------------------------------------------
+// SS-27: Mid-Round Live Tricks Persistence (Games!I)
+// ---------------------------------------------------------------------------
+
+test('SS-27: saveLiveTricks persists mid-round counts in Games!I without touching Scores!F/H and clears on completion', () => {
+  const { ss, games, scores } = createWorkbook();
+  const prevSession = globalThis.Session;
+  let activeEmail = 'alice@example.com';
+  globalThis.Session = { getActiveUser: () => ({ getEmail: () => activeEmail }) };
+
+  try {
+    const created = backend.createGame({
+      dateStr: '2026-12-31',
+      players: ['Alice', 'Bob'],
+      format: '4-2-4'
+    });
+    const gid = created.gameId;
+
+    // Save bids only for R1
+    backend.saveRound({ gameId: gid, roundIndex: 0, bids: [2, 1], wons: [null, null] });
+
+    // Owner pushes live trick counts mid-round -> stored in Games!I, Scores!F remains blank
+    const ltRes = backend.saveLiveTricks({ gameId: gid, roundIndex: 0, playCounts: [2, 1], lastTrickPlayer: 1 });
+    assert.equal(ltRes.ok, true);
+    assert.equal(games.getRange(1, 9).getValue(), 'live_tricks');
+    assert.equal(scores.getRange(2, 6).getValue(), ''); // Scores!F untouched
+
+    // Other user reads game -> sees liveTricks and cannot mutate it
+    activeEmail = 'bob@example.com';
+    const asBob = backend.getGame(gid);
+    assert.equal(asBob.rounds[0].isComplete, false);
+    assert.deepEqual(asBob.liveTricks, { roundIndex: 0, counts: [2, 1], lastTrickPlayer: 1 });
+    assert.throws(() => backend.saveLiveTricks({ gameId: gid, roundIndex: 0, playCounts: [1, 1], lastTrickPlayer: 0 }), /locked by alice@example\.com/i);
+
+    // Owner finishes R1 via saveRound -> clears Games!I
+    activeEmail = 'alice@example.com';
+    const doneR1 = backend.saveRound({ gameId: gid, roundIndex: 0, bids: [2, 1], wons: [2, 2] });
+    assert.equal(doneR1.game.rounds[0].isComplete, true);
+    assert.equal(doneR1.game.liveTricks, null);
+    assert.equal(games.getRange(2, 9).getValue(), '');
   } finally {
     if (prevSession === undefined) delete globalThis.Session;
     else globalThis.Session = prevSession;

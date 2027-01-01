@@ -251,6 +251,9 @@ export class LocalWorkbook {
     this.sheets.push(s);
     return s;
   }
+  insertSheet(name) {
+    return this.getSheetByName(name) || this.addSheet(name);
+  }
   toJSON() {
     return {
       version: 1,
@@ -695,6 +698,17 @@ export function buildSheetSnapshot(workbook, appData = null) {
     games: appData.games || []
   } : null;
 
+  const timingsSheet = workbook.getSheetByName('Timings');
+  const timingsRows = [];
+  if (timingsSheet && timingsSheet.getLastRow() >= 1) {
+    const tlr = timingsSheet.getLastRow();
+    const tlc = Math.max(5, timingsSheet.getLastColumn());
+    const tvals = timingsSheet.getRange(1, 1, tlr, tlc).getValues();
+    for (let r = 0; r < tvals.length; r++) {
+      timingsRows.push(tvals[r]);
+    }
+  }
+
   return {
     name: workbook.getName(),
     sourceLabel: workbook.sourceLabel,
@@ -704,6 +718,7 @@ export function buildSheetSnapshot(workbook, appData = null) {
     scoresRowCount: Math.max(0, scoresRows.length - 1),
     games: gamesRows,
     scores: scoresRows,
+    timings: timingsRows,
     summary: summaryData
   };
 }

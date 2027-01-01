@@ -21,6 +21,7 @@ const ALLOWED_RPC_METHODS = new Set([
   'getGame',
   'createGame',
   'saveRound',
+  'saveLiveTricks',
   'updateFirstLead',
   'updateFirstDealer',
   'addGameNote',
@@ -46,7 +47,7 @@ const PREVIEW_BRIDGE_JS = `(function () {
     try { localStorage.setItem(USER_KEY, v); } catch (e) {}
   }
   function getNet() {
-    try { return localStorage.getItem(NET_KEY) || 'fast'; } catch (e) { return 'fast'; }
+    try { return localStorage.getItem(NET_KEY) || 'slow'; } catch (e) { return 'slow'; }
   }
   function setNet(v) {
     try { localStorage.setItem(NET_KEY, v); } catch (e) {}
@@ -85,7 +86,7 @@ const PREVIEW_BRIDGE_JS = `(function () {
       withFailureHandler: function (fn) { return makeRunner(onSuccess, fn); }
     };
     var methods = [
-      'getAppData', 'getGame', 'createGame', 'saveRound',
+      'getAppData', 'getGame', 'createGame', 'saveRound', 'saveLiveTricks',
       'updateFirstLead', 'updateFirstDealer', 'addGameNote',
       'endGameEarly', 'deleteGame', 'importGame'
     ];
@@ -391,6 +392,15 @@ export function createPreviewServer({
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(PREVIEW_BRIDGE_JS);
         return;
+      }
+
+      if (req.method === 'GET' && (pathname === '/favicon.ico' || pathname === '/favicon.png')) {
+        const iconPath = path.resolve(path.dirname(indexHtmlPath), '..', 'assets', 'favicon.png');
+        if (fs.existsSync(iconPath)) {
+          res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600' });
+          res.end(fs.readFileSync(iconPath));
+          return;
+        }
       }
 
       if (req.method === 'GET' && pathname === '/sheet') {

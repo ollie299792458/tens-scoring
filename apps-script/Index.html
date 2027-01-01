@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#316A41">
 <title>Tens — Contract Whist</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%23316A41' stroke='%231f472c' stroke-width='3'/%3E%3Cpath d='M32 7c-2.5 5.5-11 10.5-11 16.5 0 3.7 2.8 6.2 6.2 6.2 1.8 0 3.2-.8 4-2-.2 2.4-1.2 4.6-3.2 6.3h8c-2-1.7-3-3.9-3.2-6.3.8 1.2 2.2 2 4 2 3.4 0 6.2-2.5 6.2-6.2C43 17.5 34.5 12.5 32 7z' fill='%23111111'/%3E%3Ctext x='32' y='55' text-anchor='middle' font-family='system-ui,sans-serif' font-weight='800' font-size='24' fill='%23ffffff'%3E10%3C/text%3E%3C/svg%3E">
 <style>
   :root {
     --green-900: #1f472c;
@@ -1376,7 +1377,7 @@
 
   .play-progress-fill {
     height: 100%;
-    background: var(--green-600);
+    background: #3b7ddd;
     border-radius: 999px;
     transition: width 0.16s ease, background 0.16s ease;
   }
@@ -1753,23 +1754,27 @@
     flex-shrink: 0;
   }
 
-  .play-card.is-made .play-count-box {
+  .play-card.is-made .play-count-box,
+  .live-player-card.is-made .play-count-box {
     background: var(--green-100);
     border-color: var(--green-600);
   }
 
-  .play-card.is-over .play-count-box {
+  .play-card.is-over .play-count-box,
+  .live-player-card.is-miss .play-count-box {
     background: var(--red-bg);
     border-color: var(--red-border);
     color: var(--red-text);
   }
 
-  .play-card.is-last-trick {
+  .play-card.is-last-trick,
+  .live-player-card.is-last-trick {
     border-color: #4a89dc;
     background: #f2f7fe;
   }
 
-  .play-card.is-last-trick .play-count-box {
+  .play-card.is-last-trick .play-count-box,
+  .live-player-card.is-last-trick .play-count-box {
     background: var(--blue-bg);
     border-color: #4a89dc;
     color: var(--blue-text);
@@ -2053,13 +2058,185 @@
       gap: 4px;
     }
     .review-sub {
-      font-size: 10px;
-      gap: 3px;
+      font-size: 9.5px;
+      gap: 2px;
     }
     .review-card .role-badge {
-      font-size: 8.5px;
-      padding: 1px 3px;
+      font-size: 7.5px;
+      padding: 1px 2.5px;
     }
+  }
+
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .live-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid #b9d7be;
+    background: #eef7ef;
+    color: var(--green-800);
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .live-pill-btn:active {
+    background: var(--green-100);
+    transform: scale(0.96);
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--green-600);
+    animation: livePulse 2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+
+  .live-player-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .live-player-card.is-made {
+    border-color: #9fc7a6;
+    background: #f5fbf6;
+  }
+
+  .live-player-card.is-miss {
+    border-color: #e6aaaa;
+    background: #fff7f7;
+  }
+
+  .live-card-left {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .live-card-name-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .live-card-sub {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .live-card-mid {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .live-card-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    min-width: 58px;
+    flex-shrink: 0;
+  }
+
+  .live-card-delta {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--text);
+  }
+
+  .live-player-card.is-made .live-card-delta {
+    color: var(--green-800);
+  }
+
+  .live-player-card.is-miss .live-card-delta {
+    color: var(--red-text);
+  }
+
+  .live-card-total {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .score-leader {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--blue-bg);
+    color: var(--blue-text) !important;
+    border: 1px solid #c5dcf6;
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-weight: 800 !important;
+    line-height: 1.25;
+  }
+
+  .live-card-sub.score-leader {
+    align-self: flex-start;
+  }
+
+  .review-total.score-leader {
+    padding: 0 5px;
+  }
+
+  .live-card-proj {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .timing-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 6px;
+  }
+
+  .timing-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .brand-sub .timing-pill {
+    color: rgba(255, 255, 255, 0.92);
+    font-size: inherit;
+    font-weight: 700;
   }
 
   .num-btn:disabled {
@@ -2213,6 +2390,7 @@
   table.matrix {
     border-collapse: collapse;
     width: 100%;
+    table-layout: fixed;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
@@ -2233,13 +2411,20 @@
     top: 0;
   }
 
+  table.matrix th:not(.sticky-col),
+  table.matrix td:not(.sticky-col) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   table.matrix .sticky-col {
     position: sticky;
     left: 0;
     background: #f3f7f2;
     font-weight: 800;
     z-index: 2;
-    min-width: 44px;
+    width: 76px;
+    min-width: 76px;
   }
 
   table.matrix th.sticky-col {
@@ -2274,6 +2459,83 @@
   table.matrix .cell-sub {
     display: block;
     font-size: 10px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  table.matrix .cell-cum {
+    display: block;
+    font-size: 10.5px;
+    color: var(--text);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scorecard-head-wrap {
+    position: relative;
+  }
+
+  .info-popover-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 1px solid #c2d4c0;
+    background: #f4f8f3;
+    color: var(--green-800);
+    font-size: 11px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .info-popover-btn:active {
+    background: var(--green-100);
+    transform: scale(0.94);
+  }
+
+  .scorecard-help-popover {
+    position: absolute;
+    left: 4px;
+    top: 100%;
+    z-index: 30;
+    width: min(300px, calc(100% - 8px));
+    background: var(--surface);
+    border: 1.5px solid #c2d4c0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .scorecard-help-sample {
+    background: #eaf6ec;
+    color: var(--green-800);
+    border: 1px solid #c2dfca;
+    border-radius: 8px;
+    padding: 6px 10px;
+    text-align: center;
+    line-height: 1.25;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scorecard-help-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--text);
+    line-height: 1.25;
+  }
+
+  .scorecard-help-list span {
     color: var(--muted);
     font-weight: 600;
   }
@@ -2853,6 +3115,70 @@
       maxBid: maxBid,
       label: label
     };
+  }
+
+  function formatDuration(ms) {
+    if (ms === null || ms === undefined || !isFinite(Number(ms)) || Number(ms) < 0) return '';
+    var totalSec = Math.round(Number(ms) / 1000);
+    if (totalSec < 60) return totalSec + 's';
+    if (totalSec < 3600) {
+      var m = Math.floor(totalSec / 60);
+      var s = totalSec % 60;
+      return m + 'm' + (s ? ' ' + s + 's' : '');
+    }
+    var h = Math.floor(totalSec / 3600);
+    var rm = Math.floor((totalSec % 3600) / 60);
+    return h + 'h' + (rm ? ' ' + rm + 'm' : '');
+  }
+
+  function getStageTimerSpec(game, ri) {
+    if (!game || !game.timings || !game.timings.hasTimings) return null;
+    var roundsMap = game.timings.rounds || {};
+    var rt = roundsMap[ri] || null;
+    if (rt && rt.roundSavedAt) {
+      if (rt.totalDurationMs != null) {
+        return { label: 'Round', startMs: null, staticMs: rt.totalDurationMs };
+      }
+      return null;
+    }
+    if (rt && rt.bidsSavedAt) {
+      var playStart = Date.parse(rt.bidsSavedAt);
+      if (isFinite(playStart)) {
+        return { label: 'Play', startMs: playStart, staticMs: null };
+      }
+    }
+    var prevRt = ri > 0 ? roundsMap[ri - 1] : null;
+    var bidStartIso = (ri === 0)
+      ? game.timings.startedAt
+      : ((prevRt && prevRt.roundSavedAt) ? prevRt.roundSavedAt : game.timings.startedAt);
+    var bidStart = bidStartIso ? Date.parse(bidStartIso) : NaN;
+    if (isFinite(bidStart)) {
+      return { label: 'Bid', startMs: bidStart, staticMs: null };
+    }
+    return null;
+  }
+
+  function renderStageTimerPill(game, ri) {
+    var spec = getStageTimerSpec(game, ri);
+    if (!spec) return '';
+    if (spec.startMs !== null) {
+      var elapsed = Math.max(0, Date.now() - spec.startMs);
+      return '<span class="timing-pill" data-live-timer-start="' + spec.startMs + '" data-live-timer-label="' + escapeHtml(spec.label) + '">⏱ ' + escapeHtml(spec.label) + ' ' + escapeHtml(formatDuration(elapsed)) + '</span>';
+    }
+    return '<span class="timing-pill">⏱ ' + escapeHtml(spec.label) + ' ' + escapeHtml(formatDuration(spec.staticMs)) + '</span>';
+  }
+
+  function tickStageTimers() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    var nodes = document.querySelectorAll('[data-live-timer-start]');
+    var now = Date.now();
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var startMs = Number(node.getAttribute('data-live-timer-start'));
+      if (!isFinite(startMs)) continue;
+      var label = node.getAttribute('data-live-timer-label') || '';
+      node.textContent = '⏱ ' + (label ? label + ' ' : '') + formatDuration(Math.max(0, now - startMs));
+    }
   }
 
   function formatSigned(n) {
@@ -3650,6 +3976,18 @@
               recalcGameState(target);
               saveMockDb(db);
               resolve({ ok: true, game: clone(target) });
+            } else if (method === 'saveLiveTricks') {
+              var ltId = arg.gameId || arg.tabName;
+              var ltTarget = db.games.find(function (g) { return g.gameId === ltId || g.tabName === ltId; });
+              if (ltTarget) {
+                var ltCounts = Array.isArray(arg.playCounts) ? arg.playCounts.slice() : [];
+                var ltAllZero = ltCounts.every(function (n) { return !n; });
+                ltTarget.liveTricks = (ltAllZero && (arg.lastTrickPlayer === null || arg.lastTrickPlayer === undefined))
+                  ? null
+                  : { roundIndex: Number(arg.roundIndex) || 0, counts: ltCounts, lastTrickPlayer: arg.lastTrickPlayer !== undefined ? arg.lastTrickPlayer : null };
+                saveMockDb(db);
+              }
+              resolve({ ok: true });
             } else if (method === 'updateFirstLead' || method === 'updateFirstDealer') {
               var dtId = arg.gameId || arg.tabName;
               var dt = db.games.find(function (g) { return g.gameId === dtId || g.tabName === dtId; });
@@ -3832,6 +4170,7 @@
     playAnimPlayer: null,
     playAnimTimer: null,
     autoSaveTimer: null,
+    liveTricksTimer: null,
     pendingAutoSave: null,
     roundSeq: {},
     inFlightSaves: 0,
@@ -3840,6 +4179,7 @@
     lastFailedPayload: null,
     roundPickerOpen: false,
     dealerPickerOpen: false,
+    scorecardHelpOpen: false,
     endEarlyTarget: null,
     endingEarly: false,
     deleteTarget: null,
@@ -4336,6 +4676,55 @@
       });
   }
 
+  var livePollInFlight = false;
+
+  function pollLiveUpdates(force) {
+    if (livePollInFlight || state.manualSaving || state.inFlightSaves > 0 || state.loading) return;
+    if (!force && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+
+    if (state.view === 'game' && state.currentGame && state.currentGame.inProgress && state.currentGame.canEdit === false) {
+      var tabName = state.currentGame.tabName;
+      var prevNextRi = state.currentGame.nextRoundIndex;
+      var prevSnap = JSON.stringify(state.currentGame);
+      livePollInFlight = true;
+      Api.call('getGame', tabName)
+        .then(function (freshGame) {
+          livePollInFlight = false;
+          if (state.view !== 'game' || !state.currentGame || state.currentGame.tabName !== tabName) return;
+          if (JSON.stringify(freshGame) !== prevSnap) {
+            state.currentGame = freshGame;
+            if (!freshGame.inProgress) {
+              state.gameSubView = 'scorecard';
+            } else if (state.currentRoundIndex === prevNextRi && freshGame.nextRoundIndex !== prevNextRi) {
+              state.currentRoundIndex = freshGame.nextRoundIndex;
+            }
+            render();
+          } else if (force) {
+            showToast('Scores up to date');
+          }
+        })
+        .catch(function (err) {
+          livePollInFlight = false;
+          if (force) showToast('Could not refresh: ' + err.message);
+        });
+    } else if (state.view === 'home') {
+      var prevAppSnap = JSON.stringify(state.appData);
+      livePollInFlight = true;
+      Api.call('getAppData')
+        .then(function (freshData) {
+          livePollInFlight = false;
+          if (state.view !== 'home') return;
+          if (JSON.stringify(freshData) !== prevAppSnap) {
+            state.appData = freshData;
+            render();
+          }
+        })
+        .catch(function () {
+          livePollInFlight = false;
+        });
+    }
+  }
+
   function openGame(tabName, subView, preferredRoundIndex, preferredPhase) {
     state.loading = true;
     state.error = null;
@@ -4345,10 +4734,10 @@
         state.currentGame = game;
         state.loading = false;
         state.view = 'game';
-        if (game.canEdit === false) {
+        if (!game.inProgress) {
           state.gameSubView = 'scorecard';
         } else {
-          state.gameSubView = subView || (game.inProgress ? 'round' : 'scorecard');
+          state.gameSubView = subView || 'round';
         }
         state.syncStatus = 'saved';
         state.lastFailedPayload = null;
@@ -4440,6 +4829,27 @@
       });
   }
 
+  function scheduleLiveTricksSync() {
+    if (!state.currentGame || state.currentGame.canEdit === false || !state.currentGame.inProgress) return;
+    if (state.liveTricksTimer) clearTimeout(state.liveTricksTimer);
+    var gameId = state.currentGame.gameId || state.currentGame.tabName;
+    var ri = state.currentRoundIndex;
+    var countsSnapshot = state.playCounts.slice();
+    var lastTrick = state.trickHistory.length > 0 ? state.trickHistory[state.trickHistory.length - 1] : null;
+    state.liveTricksTimer = setTimeout(function () {
+      state.liveTricksTimer = null;
+      if (!state.currentGame || (state.currentGame.gameId || state.currentGame.tabName) !== gameId || !state.currentGame.inProgress) return;
+      Api.call('saveLiveTricks', {
+        gameId: gameId,
+        roundIndex: ri,
+        playCounts: countsSnapshot,
+        lastTrickPlayer: lastTrick
+      }).catch(function () {
+        // silent background sync; authoritative save happens on Finish/Save
+      });
+    }, 600);
+  }
+
   function scheduleAutoSave() {
     var game = state.currentGame;
     if (!game) return;
@@ -4481,6 +4891,35 @@
     if (!game || !game.rounds || !game.rounds[roundIndex]) return game;
     game.rounds[roundIndex].bids = bids.slice();
     game.rounds[roundIndex].wons = wons.slice();
+    if (game.timings && game.timings.hasTimings) {
+      if (!game.timings.rounds) game.timings.rounds = {};
+      var rt = game.timings.rounds[roundIndex] || {
+        bidsSavedAt: null,
+        roundSavedAt: null,
+        bidDurationMs: null,
+        playDurationMs: null,
+        totalDurationMs: null
+      };
+      var nowIso = new Date().toISOString();
+      var allBids = bids.length > 0 && bids.every(function (v) { return v !== null && v !== undefined; });
+      var allWons = wons.length > 0 && wons.every(function (v) { return v !== null && v !== undefined; });
+      if (allBids && !rt.bidsSavedAt) {
+        rt.bidsSavedAt = nowIso;
+      }
+      if (allBids && allWons && !rt.roundSavedAt) {
+        rt.roundSavedAt = nowIso;
+        var prevRt = roundIndex > 0 ? game.timings.rounds[roundIndex - 1] : null;
+        var startIso = roundIndex === 0
+          ? game.timings.startedAt
+          : ((prevRt && prevRt.roundSavedAt) ? prevRt.roundSavedAt : null);
+        var startMs = startIso ? Date.parse(startIso) : NaN;
+        var endMs = Date.parse(nowIso);
+        if (isFinite(startMs) && isFinite(endMs) && endMs >= startMs) {
+          rt.totalDurationMs = endMs - startMs;
+        }
+      }
+      game.timings.rounds[roundIndex] = rt;
+    }
     return recalcGameState(game);
   }
 
@@ -4525,6 +4964,7 @@
               state.currentGame = res.game;
             } else if (isLatest && res.game && res.game.rounds && res.game.rounds[payload.roundIndex]) {
               state.currentGame.rounds[payload.roundIndex] = res.game.rounds[payload.roundIndex];
+              if (res.game.timings) state.currentGame.timings = res.game.timings;
               recalcGameState(state.currentGame);
             }
           }
@@ -4701,16 +5141,20 @@
     var sub = game
       ? (formatMetaSummary(game) + (game.playerCount !== 5 ? (' · ' + game.playerCount + 'P') : ''))
       : '';
-    var toggleLabel = state.gameSubView === 'round' ? 'Scorecard' : 'Play';
+    var isLiveReadOnly = Boolean(game && game.inProgress && game.canEdit === false);
+    var toggleLabel = state.gameSubView === 'round' ? 'Scorecard' : (isLiveReadOnly ? 'Live' : 'Play');
     var toggleAction = state.gameSubView === 'round' ? 'show-scorecard' : 'show-round';
-    var canShowToggle = v === 'game' && (state.gameSubView === 'round' || (game && game.canEdit !== false));
+    var canShowToggle = v === 'game' && (state.gameSubView === 'round' || (game && (game.canEdit !== false || game.inProgress)));
+    var topTimerHtml = (v === 'game' && state.gameSubView === 'round' && game)
+      ? renderStageTimerPill(game, state.currentRoundIndex)
+      : '';
     return (
       '<header class="top-bar">' +
         '<div class="top-bar-left">' +
           '<button class="icon-btn" data-action="go-home" aria-label="Home">←</button>' +
           '<div style="min-width:0">' +
             '<div class="brand-title">' + escapeHtml(title) + '</div>' +
-            '<span class="brand-sub">' + escapeHtml(sub) + '</span>' +
+            '<span class="brand-sub">' + escapeHtml(sub) + (topTimerHtml ? (' · ' + topTimerHtml) : '') + '</span>' +
           '</div>' +
         '</div>' +
         (canShowToggle
@@ -4736,8 +5180,8 @@
         ? (ag.players.length + ' Players · ' + ag.players.slice(0, 5).join(', ') + '…')
         : ag.players.join(' · ');
       var agEditable = ag.canEdit !== false;
-      var agSub = agEditable ? 'round' : 'scorecard';
-      var agCta = agEditable ? ('Continue Round ' + (ag.nextRoundIndex + 1) + ' →') : 'View Scorecard →';
+      var agSub = 'round';
+      var agCta = agEditable ? ('Continue Round ' + (ag.nextRoundIndex + 1) + ' →') : 'View Live Game →';
       var agLockNote = !agEditable && ag.createdBy
         ? '<div style="font-size:12px;opacity:0.86;margin-bottom:8px">🔒 Scored by ' + escapeHtml(ag.createdBy) + '</div>'
         : '';
@@ -4823,7 +5267,7 @@
           ? '<span>In progress · ' + escapeHtml(g.winner && g.winner !== 'N/A' ? 'Leading: ' + g.winner : 'Round ' + (g.completedRounds + 1)) + '</span>'
           : '<span>👑 ' + escapeHtml(g.winner || 'N/A') + ' · ' + g.winningScore + ' pts</span>';
 
-        var gCanOpenRound = g.inProgress && g.canEdit !== false;
+        var gCanOpenRound = Boolean(g.inProgress);
         var gLockPill = (g.inProgress && g.canEdit === false) ? '<span class="pill pill-muted">🔒</span>' : '';
         html.push(
           '<button class="game-card" data-action="open-game" data-tab="' + escapeHtml(g.gameId || g.tabName) + '" data-sub="' + (gCanOpenRound ? 'round' : 'scorecard') + '">' +
@@ -5071,7 +5515,7 @@
               '<div class="standing-item' + (isFirst ? ' first' : '') + '" data-player-idx="' + p.idx + '">' +
                 '<span class="standing-rank">' + (i + 1) + '.</span>' +
                 '<span class="standing-name">' + escapeHtml(p.name) + '</span>' +
-                '<span class="standing-score">' + p.score + '</span>' +
+                '<span class="standing-score' + (((game.completedRounds > 0 || leaderScore !== 0) && p.score === leaderScore) ? ' score-leader' : '') + '">' + p.score + '</span>' +
                 '<span class="standing-gap">' + gapText + '</span>' +
               '</div>'
             );
@@ -5236,6 +5680,8 @@
     var wons = state.draftWons;
     var scoringSystem = normalizeScoringSystem(game.scoringSystem || game.format);
     var priorTotals = computePriorTotals(game, ri);
+    var hasPriorLeader = game.completedRounds > 0;
+    var maxPriorTotal = priorTotals.length > 0 ? Math.max.apply(null, priorTotals) : 0;
 
     var bidSum = 0;
     var missingBids = 0;
@@ -5403,7 +5849,7 @@
               '</div>' +
               '<div class="player-card-right">' +
                 rangeHtml +
-                (hasVal ? '<span class="preview-badge pos">Called ' + currentBid + '</span>' : '<span class="player-pts-label">' + curPts + ' pts</span>') +
+                (hasVal ? '<span class="preview-badge pos">Called ' + currentBid + '</span>' : '<span class="player-pts-label' + ((hasPriorLeader && curPts === maxPriorTotal) ? ' score-leader' : '') + '">' + curPts + ' pts</span>') +
               '</div>' +
             '</div>' +
             '<div class="num-grid">' + buttons.join('') + '</div>' +
@@ -5470,7 +5916,7 @@
               '<div class="play-meta">' +
                 '<div class="play-name-row">' +
                   '<span class="player-card-name" style="font-size:16px">' + escapeHtml(name) + '</span>' +
-                  '<span class="player-pts-label">' + curPts + ' pts</span>' +
+                  '<span class="player-pts-label' + ((hasPriorLeader && curPts === maxPriorTotal) ? ' score-leader' : '') + '">' + curPts + ' pts</span>' +
                   (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
                   (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
                 '</div>' +
@@ -5507,6 +5953,17 @@
       );
 
       var reviewLayout = getReviewLayoutMetrics();
+      var reviewPreviewTotals = game.players.map(function (_, pIdx) {
+        var bV = bids[pIdx];
+        var wV = wons[pIdx];
+        var base = priorTotals[pIdx] || 0;
+        if (bV !== null && bV !== undefined && wV !== null && wV !== undefined) {
+          return base + computeRoundScore(bV, wV, scoringSystem);
+        }
+        return base;
+      });
+      var maxReviewTotal = reviewPreviewTotals.length > 0 ? Math.max.apply(null, reviewPreviewTotals) : 0;
+      var hasReviewLeader = game.completedRounds > 0 || maxReviewTotal !== 0;
 
       order.forEach(function (pIdx, pos) {
         var name = game.players[pIdx];
@@ -5610,7 +6067,7 @@
               '<div class="review-card-right">' +
                 '<div class="review-score-stack">' +
                   '<span class="review-delta">' + escapeHtml(deltaTxt) + '</span>' +
-                  '<span class="review-total">' + escapeHtml(totalTxt) + '</span>' +
+                  '<span class="review-total' + ((hasReviewLeader && reviewPreviewTotals[pIdx] === maxReviewTotal) ? ' score-leader' : '') + '">' + escapeHtml(totalTxt) + '</span>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -5622,6 +6079,7 @@
 
     // Footer CTA (gated on manualSaving so background auto-save never blocks taps)
     var footer = '';
+
     if (state.phase === 'bid') {
       var canSaveBids = missingBids === 0 && !equalViolated && !state.manualSaving;
       var canForceBids = missingBids === 0 && equalViolated && !state.manualSaving;
@@ -5755,6 +6213,198 @@
     );
   }
 
+  function renderLiveReadOnlyRound(game) {
+    var ri = state.currentRoundIndex;
+    var r = game.rounds[ri] || game.rounds[0];
+    var cards = r.cards;
+    var leadIdx = r.leadIndex !== undefined ? r.leadIndex : ((r.dealerIndex + 1) % game.players.length);
+    var dealerIdx = getDealerIndexFromLead(game.players.length, leadIdx);
+    var order = getBiddingOrder(game.players.length, leadIdx);
+    var scoringSystem = normalizeScoringSystem(game.scoringSystem || game.format);
+    var priorTotals = computePriorTotals(game, ri);
+    var hasPriorLeader = game.completedRounds > 0;
+    var maxPriorTotal = priorTotals.length > 0 ? Math.max.apply(null, priorTotals) : 0;
+    var bids = r.bids || [];
+    var wons = r.wons || [];
+
+    var bidSum = 0;
+    var enteredBids = 0;
+    var wonSum = 0;
+    var enteredWons = 0;
+    for (var i = 0; i < game.players.length; i++) {
+      var bv = bids[i];
+      if (bv !== null && bv !== undefined) {
+        bidSum += bv;
+        enteredBids += 1;
+      }
+      var wv = wons[i];
+      if (wv !== null && wv !== undefined) {
+        wonSum += wv;
+        enteredWons += 1;
+      }
+    }
+    var allBidsEntered = enteredBids === game.players.length;
+    var hasAnyWon = enteredWons > 0;
+    var liveObj = (!r.isComplete && game.liveTricks && game.liveTricks.roundIndex === ri && Array.isArray(game.liveTricks.counts))
+      ? game.liveTricks
+      : null;
+    var liveCounts = liveObj ? liveObj.counts : null;
+    var liveTotal = liveCounts ? liveCounts.reduce(function (acc, n) { return acc + (Number(n) || 0); }, 0) : 0;
+    var lastTrickIdx = liveObj ? liveObj.lastTrickPlayer : null;
+
+    var showingPrevRound = Boolean(ri > 0 && enteredBids === 0 && !hasAnyWon && !liveCounts && game.rounds[ri - 1] && game.rounds[ri - 1].isComplete);
+    var displayRi = showingPrevRound ? (ri - 1) : ri;
+    var displayR = game.rounds[displayRi] || r;
+    var displayPriorTotals = showingPrevRound ? computePriorTotals(game, displayRi) : priorTotals;
+    var displayLeadIdx = displayR.leadIndex !== undefined ? displayR.leadIndex : ((displayR.dealerIndex + 1) % game.players.length);
+    var displayDealerIdx = getDealerIndexFromLead(game.players.length, displayLeadIdx);
+    var displayOrder = getBiddingOrder(game.players.length, displayLeadIdx);
+    var displayBids = displayR.bids || [];
+    var displayWons = displayR.wons || [];
+    var showTrickBoxes = !showingPrevRound && (hasAnyWon || Boolean(liveCounts) || allBidsEntered);
+
+    var displayTotals = game.players.map(function (_, pIdx) {
+      var bvD = displayBids[pIdx];
+      var wvD = displayWons[pIdx];
+      var baseD = displayPriorTotals[pIdx] || 0;
+      if (bvD !== null && bvD !== undefined && wvD !== null && wvD !== undefined) {
+        return baseD + computeRoundScore(bvD, wvD, scoringSystem);
+      }
+      return baseD;
+    });
+    var maxDisplayTotal = displayTotals.length > 0 ? Math.max.apply(null, displayTotals) : 0;
+    var hasDisplayLeader = game.completedRounds > 0 || maxDisplayTotal !== 0;
+
+    var html = [];
+    html.push(renderStandingsStrip(game));
+
+    html.push(
+      '<div class="round-bar">' +
+        '<button class="round-jump-btn" data-action="open-round-picker">' +
+          '<span class="round-jump-main">' + escapeHtml(formatRoundDropdownLabel(game, ri)) + '</span>' +
+          '<span class="round-jump-right">' +
+            '<span class="round-jump-sub">' + (ri + 1) + '/' + game.totalRounds + '</span>' +
+            '<span class="round-jump-icon" aria-hidden="true">' +
+              '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">' +
+                '<rect x="1" y="1" width="5" height="5" rx="1.2"/>' +
+                '<rect x="8" y="1" width="5" height="5" rx="1.2"/>' +
+                '<rect x="1" y="8" width="5" height="5" rx="1.2"/>' +
+                '<rect x="8" y="8" width="5" height="5" rx="1.2"/>' +
+              '</svg>' +
+            '</span>' +
+          '</span>' +
+        '</button>' +
+        '<button class="live-pill-btn" data-action="live-refresh" aria-label="Refresh live scores">' +
+          '<span class="live-dot"></span>Live ↻' +
+        '</button>' +
+      '</div>'
+    );
+
+    if (game.lockReason === 'other_user') {
+      html.push('<div class="lock-banner">' + escapeHtml('🔒 Scored by ' + (game.createdBy || 'another user') + ' — read-only') + '</div>');
+    }
+
+    var bidHudHtml = showingPrevRound
+      ? '<span class="hud-stat">Waiting for R' + (ri + 1) + ' bids</span><span class="hud-sub">Last round: R' + (displayRi + 1) + ' (' + displayR.cards + 'c)</span>'
+      : (allBidsEntered
+          ? renderOverUnderPill(cards, bidSum, enteredBids) + '<span class="hud-sub">Called ' + bidSum + '/' + cards + '</span>'
+          : (enteredBids > 0
+              ? '<span class="hud-stat">Called ' + bidSum + '/' + cards + '</span><span class="hud-sub">' + enteredBids + '/' + game.players.length + ' bid</span>'
+              : '<span class="hud-sub">Waiting for bids</span>'));
+
+    var wonHudHtml = '';
+    if (!showingPrevRound) {
+      if (hasAnyWon) {
+        var wonPct = Math.min(100, Math.round((wonSum / Math.max(1, cards)) * 100));
+        var progCls = 'play-progress-fill' + (wonSum > cards ? ' over' : (wonSum === cards ? ' done' : ''));
+        wonHudHtml =
+          '<div class="hud-row">' +
+            '<div class="hud-left"><span class="hud-stat">Won ' + wonSum + '/' + cards + '</span></div>' +
+          '</div>' +
+          '<div class="play-progress-track"><div class="' + progCls + '" style="width:' + wonPct + '%"></div></div>';
+      } else if (liveCounts || allBidsEntered) {
+        var livePct = Math.min(100, Math.round((liveTotal / Math.max(1, cards)) * 100));
+        var liveProgCls = 'play-progress-fill' + (liveTotal > cards ? ' over' : (liveTotal === cards ? ' done' : ''));
+        wonHudHtml =
+          '<div class="hud-row">' +
+            '<div class="hud-left"><span class="hud-stat">Tricks ' + liveTotal + '/' + cards + '</span></div>' +
+          '</div>' +
+          '<div class="play-progress-track"><div class="' + liveProgCls + '" style="width:' + livePct + '%"></div></div>';
+      }
+    }
+
+    html.push(
+      '<div class="sticky-hud">' +
+        '<div class="hud-row"><div class="hud-left">' + bidHudHtml + '</div></div>' +
+        wonHudHtml +
+      '</div>'
+    );
+
+    displayOrder.forEach(function (pIdx, pos) {
+      var name = game.players[pIdx];
+      var isDealer = pIdx === displayDealerIdx;
+      var isLeads = pos === 0;
+      var bVal = displayBids[pIdx];
+      var wVal = displayWons[pIdx];
+      var hasBid = bVal !== null && bVal !== undefined;
+      var hasWon = wVal !== null && wVal !== undefined;
+      var displayCount = hasWon ? wVal : (liveCounts ? (Number(liveCounts[pIdx]) || 0) : 0);
+      var curPts = displayPriorTotals[pIdx] || 0;
+      var isLeader = hasDisplayLeader && displayTotals[pIdx] === maxDisplayTotal;
+      var madeBid = hasBid && (hasWon ? bVal === wVal : (!showingPrevRound && Boolean(liveCounts) && displayCount === bVal));
+      var missedBid = hasBid && (hasWon ? bVal !== wVal : (!showingPrevRound && Boolean(liveCounts) && displayCount > bVal));
+      var isLastTrick = !showingPrevRound && !hasWon && lastTrickIdx === pIdx;
+      var roundScore = (hasBid && hasWon) ? computeRoundScore(bVal, wVal, scoringSystem) : null;
+
+      var cardCls = 'live-player-card' +
+        (madeBid ? ' is-made' : (missedBid ? ' is-miss' : '')) +
+        (isLastTrick ? ' is-last-trick' : '');
+
+      var callPill = '';
+      if (!hasBid) {
+        callPill = '<span class="pill pill-muted">Not called</span>';
+      } else if (madeBid) {
+        callPill = '<span class="pill pill-green">Called ' + bVal + '</span>';
+      } else if (missedBid) {
+        callPill = '<span class="ou-pill over">Called ' + bVal + '</span>';
+      } else {
+        callPill = '<span class="pill pill-blue">Called ' + bVal + '</span>';
+      }
+      var wonPill = (hasWon && !showTrickBoxes) ? '<span class="pill pill-muted">Won ' + wVal + '</span>' : '';
+      var countBoxHtml = showTrickBoxes ? '<div class="play-count-box">' + displayCount + '</div>' : '';
+
+      var rightHtml = '';
+      if (roundScore !== null) {
+        rightHtml =
+          '<span class="live-card-delta">' + escapeHtml(formatSigned(roundScore)) + '</span>' +
+          '<span class="live-card-total' + (isLeader ? ' score-leader' : '') + '">→ ' + (curPts + roundScore) + '</span>';
+      } else if (hasBid) {
+        var makeScore = computeRoundScore(bVal, bVal, scoringSystem);
+        rightHtml = '<span class="live-card-proj">' + escapeHtml(formatSigned(makeScore)) + ' if made</span>';
+      } else {
+        rightHtml = '<span class="live-card-delta" style="color:var(--muted)">—</span>';
+      }
+
+      html.push(
+        '<div class="' + cardCls + '">' +
+          countBoxHtml +
+          '<div class="live-card-left">' +
+            '<div class="live-card-name-row">' +
+              '<span class="player-card-name">' + escapeHtml(name) + '</span>' +
+              (isLeads ? '<span class="role-badge role-leads">Leads</span>' : '') +
+              (isDealer ? '<span class="role-badge role-dealer">Dealer</span>' : '') +
+            '</div>' +
+            '<div class="live-card-sub' + ((roundScore === null && isLeader) ? ' score-leader' : '') + '">' + (roundScore !== null ? 'Prior ' : 'Total ') + curPts + ' pts</div>' +
+          '</div>' +
+          '<div class="live-card-mid">' + callPill + wonPill + '</div>' +
+          '<div class="live-card-right">' + rightHtml + '</div>' +
+        '</div>'
+      );
+    });
+
+    return '<div class="content">' + html.join('') + '</div>';
+  }
+
   function renderScorecard(game) {
     var html = [];
     var isEditable = game.canEdit !== false;
@@ -5763,18 +6413,37 @@
       html.push('<div class="lock-banner">' + escapeHtml('🔒 Scored by ' + (game.createdBy || 'another user') + ' — read-only') + '</div>');
     }
 
+    var timingSummaryHtml = '';
+    if (game.timings && game.timings.hasTimings) {
+      var elapsedMs = game.timings.finishedAt
+        ? game.timings.durationMs
+        : (game.timings.startedAt ? Math.max(0, Date.now() - Date.parse(game.timings.startedAt)) : game.timings.durationMs);
+      var tParts = [];
+      var elapsedTxt = formatDuration(elapsedMs);
+      if (elapsedTxt) {
+        tParts.push(elapsedTxt + (game.timings.finishedAt ? ' total' : ' elapsed'));
+      }
+      if (game.timings.avgRoundMs != null) {
+        tParts.push('avg ' + formatDuration(game.timings.avgRoundMs) + '/round');
+      }
+      if (tParts.length > 0) {
+        timingSummaryHtml = '<div class="timing-bar">⏱ ' + escapeHtml(tParts.join(' · ')) + '</div>';
+      }
+    }
+
     html.push(
       '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
           '<span class="field-label" style="margin:0">Cumulative Score</span>' +
           '<span class="pill pill-green">' + escapeHtml(game.winner) + '</span>' +
         '</div>' +
+        timingSummaryHtml +
         renderScoreChart(game) +
       '</div>'
     );
 
-    // Per-player quick stats
-    var statBoxes = game.players.map(function (name, pIdx) {
+    // Per-player quick stats (sorted by score descending)
+    var playerStats = game.players.map(function (name, pIdx) {
       var made = 0;
       var best = -Infinity;
       var worst = Infinity;
@@ -5787,64 +6456,125 @@
         if (s > best) best = s;
         if (s < worst) worst = s;
       });
+      return {
+        pIdx: pIdx,
+        name: name,
+        score: game.totals.scores[pIdx] || 0,
+        made: made,
+        played: played,
+        best: best,
+        worst: worst,
+        bids: game.totals.bids[pIdx] || 0,
+        wons: game.totals.wons[pIdx] || 0
+      };
+    }).sort(function (a, b) {
+      return (b.score - a.score) || (b.made - a.made) || (a.pIdx - b.pIdx);
+    });
+
+    var statBoxes = playerStats.map(function (p, rank) {
       return (
         '<div class="stat-box">' +
-          '<div class="stat-box-title">' + escapeHtml(name) + ' · ' + game.totals.scores[pIdx] + '</div>' +
+          '<div class="stat-box-title">' + (rank + 1) + '. ' + escapeHtml(p.name) + ' · ' + p.score + '</div>' +
           '<div class="stat-box-sub">' +
-            'Made ' + made + '/' + played + (played ? ' (' + ((made / played) * 100).toFixed(0) + '%)' : '') +
-            (played ? ' · Best ' + formatSigned(best) + ' · Low ' + worst : '') +
-            '<br>Bids ' + game.totals.bids[pIdx] + ' · Won ' + game.totals.wons[pIdx] +
+            'Made ' + p.made + '/' + p.played + (p.played ? ' (' + ((p.made / p.played) * 100).toFixed(0) + '%)' : '') +
+            (p.played ? ' · Best ' + formatSigned(p.best) + ' · Low ' + p.worst : '') +
+            '<br>Bids ' + p.bids + ' · Won ' + p.wons +
           '</div>' +
         '</div>'
       );
     }).join('');
     html.push('<div class="card"><span class="field-label">Player Stats</span><div class="stat-grid">' + statBoxes + '</div></div>');
 
-    // Matrix Table
-    var thead = '<tr><th class="sticky-col">Rnd</th>' +
+    // Matrix Table (completed rounds only)
+    var thead = '<tr><th class="sticky-col">Round</th>' +
       game.players.map(function (name) {
         return '<th>' + escapeHtml(name) + '</th>';
       }).join('') +
       '</tr>';
 
-    var totalRow = '<tr class="total-row"><td class="sticky-col">Tot</td>' +
-      game.totals.scores.map(function (sc) { return '<td>' + sc + '</td>'; }).join('') +
+    var maxTotScore = game.totals.scores.length > 0 ? Math.max.apply(null, game.totals.scores) : 0;
+    var hasTotLeader = game.completedRounds > 0;
+    var totalRow = '<tr class="total-row"><td class="sticky-col">Total</td>' +
+      game.totals.scores.map(function (sc) {
+        return (hasTotLeader && sc === maxTotScore)
+          ? '<td><span class="score-leader">' + sc + '</span></td>'
+          : '<td>' + sc + '</td>';
+      }).join('') +
       '</tr>';
 
-    var bodyRows = game.rounds.map(function (r, ri) {
-      var cells = game.players.map(function (_, pIdx) {
-        var b = r.bids[pIdx];
-        var w = r.wons[pIdx];
-        var isLead = r.leadIndex === pIdx;
-        var isDealer = r.dealerIndex === pIdx;
-        var dot = (isLead ? '<span class="lead-dot" title="Leads"></span>' : '') +
-          (isDealer ? '<span class="dealer-dot" title="Dealer"></span>' : '');
-        if (b === null && w === null) {
-          return '<td><span class="cell-sub">—</span>' + dot + '</td>';
-        }
-        var cls = '';
-        if (b !== null && w !== null) cls = b === w ? 'cell-made' : 'cell-miss';
-        var scTxt = (b !== null && w !== null) ? String(r.scores[pIdx]) : '…';
-        var sub = (b !== null ? b : '?') + '/' + (w !== null ? w : '?');
-        return '<td class="' + cls + '"><strong>' + scTxt + '</strong>' + dot + '<span class="cell-sub">' + sub + '</span></td>';
-      }).join('');
-      var warnFlag = (r.allWonsPresent && r.wonCheck === 1) ? '!' : '';
-      return (
-        '<tr' + (isEditable ? ' class="clickable-row" data-action="edit-round" data-ri="' + ri + '"' : '') + '>' +
-          '<td class="sticky-col">R' + (ri + 1) + '<span class="cell-sub">' + r.cards + 'c' + warnFlag + '</span></td>' +
-          cells +
-        '</tr>'
-      );
-    }).join('');
+    var completedEntries = game.rounds.map(function (r, ri) {
+      return { r: r, ri: ri };
+    }).filter(function (entry) {
+      return Boolean(entry.r.isComplete);
+    });
+
+    var cumTotals = game.players.map(function () { return 0; });
+
+    var bodyRows = completedEntries.length === 0
+      ? '<tr><td colspan="' + (game.players.length + 1) + '" style="text-align:center;color:var(--muted);padding:14px">No completed rounds yet.</td></tr>'
+      : completedEntries.map(function (entry) {
+          var r = entry.r;
+          var ri = entry.ri;
+          var cells = game.players.map(function (_, pIdx) {
+            var b = r.bids[pIdx];
+            var w = r.wons[pIdx];
+            var isLead = r.leadIndex === pIdx;
+            var dot = isLead ? '<span class="lead-dot" title="Leads"></span>' : '';
+            if (b === null && w === null) {
+              return '<td><span class="cell-sub">—</span>' + dot + '</td>';
+            }
+            var cls = '';
+            var cumHtml = '';
+            if (b !== null && w !== null) {
+              cls = b === w ? 'cell-made' : 'cell-miss';
+              cumTotals[pIdx] += (r.scores[pIdx] || 0);
+              cumHtml = '<span class="cell-cum">→ ' + cumTotals[pIdx] + '</span>';
+            }
+            var scTxt = (b !== null && w !== null) ? String(r.scores[pIdx]) : '…';
+            var sub = (b !== null ? b : '?') + '/' + (w !== null ? w : '?');
+            return '<td class="' + cls + '"><strong>' + scTxt + '</strong>' + dot + cumHtml + '<span class="cell-sub">' + sub + '</span></td>';
+          }).join('');
+          var warnFlag = (r.allWonsPresent && r.wonCheck === 1) ? '!' : '';
+          var rTiming = (game.timings && game.timings.rounds) ? game.timings.rounds[ri] : null;
+          var rDurSuffix = (rTiming && rTiming.totalDurationMs != null) ? (' · ' + formatDuration(rTiming.totalDurationMs)) : '';
+          return (
+            '<tr' + (isEditable ? ' class="clickable-row" data-action="edit-round" data-ri="' + ri + '"' : '') + '>' +
+              '<td class="sticky-col">R' + (ri + 1) + '<span class="cell-sub">' + r.cards + 'c' + warnFlag + rDurSuffix + '</span></td>' +
+              cells +
+            '</tr>'
+          );
+        }).join('');
+
+    var helpPopoverHtml = state.scorecardHelpOpen
+      ? '<div class="scorecard-help-popover" role="dialog" aria-label="Scorecard cell explanation">' +
+          '<div class="scorecard-help-sample">' +
+            '<div style="font-weight:800;font-size:13px">14<span class="lead-dot" style="margin-left:3px"></span></div>' +
+            '<div style="font-size:10.5px;font-weight:700;color:var(--text)">→ 25</div>' +
+            '<div style="font-size:10px;font-weight:600;color:var(--muted)">2/2</div>' +
+          '</div>' +
+          '<div class="scorecard-help-list">' +
+            '<div><strong>14</strong> <span>Round score (green made, red missed)</span></div>' +
+            '<div><strong>→ 25</strong> <span>Cumulative total</span></div>' +
+            '<div><strong>2/2</strong> <span>Tricks called / won</span></div>' +
+            '<div><span class="lead-dot"></span> <span>Led the round</span></div>' +
+          '</div>' +
+        '</div>'
+      : '';
 
     html.push(
       '<div class="card" style="padding:10px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px">' +
-          '<span class="field-label" style="margin:0">Round-by-Round Scorecard</span>' +
-          '<span style="font-size:11px;color:var(--muted)">' + (isEditable ? 'Tap row to edit · ' : '') + '<span class="lead-dot"></span> lead · <span class="dealer-dot"></span> dealer</span>' +
+        '<div class="scorecard-head-wrap">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;gap:6px">' +
+            '<div style="display:inline-flex;align-items:center;gap:6px">' +
+              '<span class="field-label" style="margin:0">Round-by-Round Scorecard</span>' +
+              '<button class="info-popover-btn" data-action="toggle-scorecard-help" aria-label="Explain scorecard cell" aria-expanded="' + (state.scorecardHelpOpen ? 'true' : 'false') + '">?</button>' +
+            '</div>' +
+            '<span style="font-size:11px;color:var(--muted)">' + (isEditable ? 'Tap row to edit · ' : '') + '<span class="lead-dot"></span> lead</span>' +
+          '</div>' +
+          helpPopoverHtml +
         '</div>' +
         '<div class="matrix-scroll">' +
-          '<table class="matrix"><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
+          '<table class="matrix" style="min-width:' + (76 + game.players.length * 56) + 'px"><colgroup><col style="width:76px">' + game.players.map(function () { return '<col style="width:calc((100% - 76px) / ' + Math.max(1, game.players.length) + ')">'; }).join('') + '</colgroup><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
         '</div>' +
       '</div>'
     );
@@ -5921,13 +6651,16 @@
       );
     }).join('');
 
+    var completeDurationTxt = (game.timings && game.timings.durationMs != null)
+      ? (' · ⏱ ' + escapeHtml(formatDuration(game.timings.durationMs)))
+      : '';
     return (
       '<div class="content">' +
         '<div class="card hero-card" style="text-align:center">' +
           '<div style="font-size:40px;line-height:1.1;margin-bottom:4px">🏆</div>' +
           '<div class="hero-eyebrow">Game Complete</div>' +
           '<h2 class="hero-title" style="font-size:26px;margin-bottom:4px">' + escapeHtml(game.winner) + '</h2>' +
-          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(formatGameLabel(game)) + ' · ' + escapeHtml(formatMetaSummary(game)) + ' · Saved to sheet</div>' +
+          '<div style="opacity:0.9;font-size:14px">' + escapeHtml(formatGameLabel(game)) + ' · ' + escapeHtml(formatMetaSummary(game)) + completeDurationTxt + ' · Saved to sheet</div>' +
         '</div>' +
         '<div class="card" style="display:flex;flex-direction:column;gap:8px">' +
           '<span class="field-label" style="margin-bottom:2px">Final Standings</span>' +
@@ -6084,11 +6817,17 @@
     var warnRoundMap = {};
     warnings.forEach(function (w) { warnRoundMap[w.roundIndex] = true; });
 
-    var thead = '<tr><th class="sticky-col">Rnd</th>' +
+    var thead = '<tr><th class="sticky-col">Round</th>' +
       game.players.map(function (name) { return '<th>' + escapeHtml(name) + '</th>'; }).join('') +
       '</tr>';
-    var totalRow = '<tr class="total-row"><td class="sticky-col">Tot</td>' +
-      game.totals.scores.map(function (sc) { return '<td>' + sc + '</td>'; }).join('') +
+    var maxTotScore = game.totals.scores.length > 0 ? Math.max.apply(null, game.totals.scores) : 0;
+    var hasTotLeader = game.completedRounds > 0;
+    var totalRow = '<tr class="total-row"><td class="sticky-col">Total</td>' +
+      game.totals.scores.map(function (sc) {
+        return (hasTotLeader && sc === maxTotScore)
+          ? '<td><span class="score-leader">' + sc + '</span></td>'
+          : '<td>' + sc + '</td>';
+      }).join('') +
       '</tr>';
     var bodyRows = game.rounds.map(function (r, ri) {
       var hasWarn = Boolean(warnRoundMap[ri]);
@@ -6193,7 +6932,7 @@
             '<span style="font-size:11px;color:var(--muted)">Tap any round to edit</span>' +
           '</div>' +
           '<div class="matrix-scroll">' +
-            '<table class="matrix"><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
+            '<table class="matrix" style="min-width:' + (76 + game.players.length * 56) + 'px"><colgroup><col style="width:76px">' + game.players.map(function () { return '<col style="width:calc((100% - 76px) / ' + Math.max(1, game.players.length) + ')">'; }).join('') + '</colgroup><thead>' + thead + '</thead><tbody>' + totalRow + bodyRows + '</tbody></table>' +
           '</div>' +
         '</div>' +
 
@@ -6351,7 +7090,7 @@
     if (!root) return;
 
     var showNav = state.view === 'home' || state.view === 'leaderboard';
-    var hasFooter = state.view === 'newGame' || state.view === 'import' || (state.view === 'game' && state.gameSubView === 'round');
+    var hasFooter = state.view === 'newGame' || state.view === 'import' || (state.view === 'game' && state.gameSubView === 'round' && state.currentGame && state.currentGame.canEdit !== false);
     root.className = 'app-shell' + (!showNav && hasFooter ? ' no-nav' : '');
 
     var banner = '';
@@ -6386,7 +7125,9 @@
     } else if (state.view === 'game' && state.currentGame) {
       body = state.gameSubView === 'scorecard'
         ? renderScorecard(state.currentGame)
-        : renderRoundEntry(state.currentGame);
+        : (state.currentGame.canEdit === false
+            ? renderLiveReadOnlyRound(state.currentGame)
+            : renderRoundEntry(state.currentGame));
     }
 
     var modals = '';
@@ -6409,10 +7150,22 @@
 
   document.addEventListener('click', function (e) {
     var target = e.target.closest('[data-action]');
+    var clickedHelpPopover = e.target.closest('.scorecard-help-popover');
+    var inHelpPopover = Boolean(clickedHelpPopover && clickedHelpPopover.classList && clickedHelpPopover.classList.contains('scorecard-help-popover'));
+    if (state.scorecardHelpOpen && !inHelpPopover && (!target || target.getAttribute('data-action') !== 'toggle-scorecard-help')) {
+      state.scorecardHelpOpen = false;
+      if (!target) {
+        render();
+        return;
+      }
+    }
     if (!target) return;
     var action = target.getAttribute('data-action');
 
-    if (action === 'go-home') {
+    if (action === 'toggle-scorecard-help') {
+      state.scorecardHelpOpen = !state.scorecardHelpOpen;
+      render();
+    } else if (action === 'go-home') {
       flushAutoSave(true);
       state.view = 'home';
       state.standingsExpanded = false;
@@ -6679,6 +7432,8 @@
       saveSessionLocal();
       window.scrollTo(0, 0);
       render();
+    } else if (action === 'live-refresh') {
+      pollLiveUpdates(true);
     } else if (action === 'toggle-standings') {
       toggleStandingsAnimated();
     } else if (action === 'set-phase') {
@@ -6720,6 +7475,7 @@
         } else {
           saveRoundDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons, state.playCounts, state.trickHistory);
         }
+        scheduleLiveTricksSync();
         render();
       }
     } else if (action === 'play-sub') {
@@ -6742,6 +7498,7 @@
         } else {
           saveRoundDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons, state.playCounts, state.trickHistory);
         }
+        scheduleLiveTricksSync();
         render();
       }
     } else if (action === 'play-undo') {
@@ -6755,6 +7512,7 @@
         } else {
           saveRoundDraftLocal(state.currentGame.tabName, state.currentRoundIndex, state.draftBids, state.draftWons, state.playCounts, state.trickHistory);
         }
+        scheduleLiveTricksSync();
         render();
       }
     } else if (action === 'finish-play-round') {
@@ -7076,6 +7834,8 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
       flushAutoSave(true);
+    } else if (document.visibilityState === 'visible') {
+      pollLiveUpdates(false);
     }
   });
 
@@ -7109,6 +7869,10 @@
 
   // Boot
   refreshAppData();
+  if (typeof setInterval === 'function') {
+    setInterval(function () { pollLiveUpdates(false); }, 12000);
+    setInterval(tickStageTimers, 1000);
+  }
 })();
 </script>
 </body>

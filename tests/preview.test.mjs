@@ -258,6 +258,20 @@ test('PRV-03: preview server runs real Code.gs CRUD, locking, Inspector, CSV & R
     }, 'alice@example.com');
     const del = await rpc('deleteGame', { gameId: wip2.json.gameId }, 'alice@example.com');
     assert.equal(del.status, 200);
+
+    // 6b. In-progress game created by Alice is read-only when viewed as Bob
+    const wipOwner = await rpc('createGame', {
+      dateStr: '2026-12-31',
+      players: ['Alice', 'Bob'],
+      maxCards: 2
+    }, 'alice@example.com');
+    assert.equal(wipOwner.status, 200);
+    const asBob = await rpc('getGame', wipOwner.json.gameId, 'bob@example.com');
+    assert.equal(asBob.status, 200);
+    assert.equal(asBob.json.inProgress, true);
+    assert.equal(asBob.json.canEdit, false);
+    assert.equal(asBob.json.lockReason, 'other_user');
+    await rpc('deleteGame', { gameId: wipOwner.json.gameId }, 'alice@example.com');
     assert.equal(del.json.ok, true);
 
     // 7. Import game
@@ -406,7 +420,7 @@ test('PRV-04: preview-bridge.js chains handlers immutably, simulates offline/slo
     const bar = elementsById.get('tens-harness-bar');
     assert.ok(bar, 'Harness bar should mount');
     assert.ok(bar.children.some((c) => c.tagName === 'A' && c.href === '/sheet'));
-    const resetBtn = bar.children.find((c) => c.tagName === 'BUTTON');
+    const resetBtn = bar.children.find((c) => c.tagName === 'BUTTON' && c.textContent === 'Reset Sheet');
     assert.ok(resetBtn);
 
     // Two concurrent chained runners keep independent handlers & send X-Preview-User
@@ -421,9 +435,9 @@ test('PRV-04: preview-bridge.js chains handlers immutably, simulates offline/slo
     assert.equal(rpcCalls[0].opts.headers['X-Preview-User'], 'bob@example.com');
     assert.equal(rpcCalls[1].opts.headers['X-Preview-User'], 'bob@example.com');
 
-    // Slow mode uses 800ms delay
+    // Slow mode uses 800ms delay and is the default when NET_KEY is unset
     timeoutDelays.length = 0;
-    storage.set('tens_preview_net_v1', 'slow');
+    storage.delete('tens_preview_net_v1');
     baseRun.withSuccessHandler(() => {}).getAppData();
     await new Promise((r) => setImmediate(r));
     assert.ok(timeoutDelays.includes(800));
